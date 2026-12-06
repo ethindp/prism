@@ -53,6 +53,10 @@ prism_add_internal_test(
   prism_wav_tests unit/wav_test.cpp ${PRISM_SOURCE_ROOT}/source/wav.cpp
   ${PRISM_SOURCE_ROOT}/source/simd_kernels.cpp)
 
+if(TARGET prism_backend_dolphin)
+  prism_add_test(prism_dolphin_tests unit/dolphin_test.cpp)
+endif()
+
 if(WIN32)
   set(PRISM_TEST_PLATFORM "win32")
 elseif(IOS)

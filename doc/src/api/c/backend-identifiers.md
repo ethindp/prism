@@ -19,6 +19,7 @@ Prism defines constants for all known backend identifiers. These constants are 6
 | `PRISM_BACKEND_UIA` | UIAutomation backend (Windows only) |
 | `PRISM_BACKEND_ZDSR` | Zhengdu Screen Reader (Windows) |
 | `PRISM_BACKEND_ZOOM_TEXT` | ZoomText (Windows) |
+| `PRISM_BACKEND_DOLPHIN` | Dolphin ScreenReader and SuperNova (Windows) |
 | `PRISM_BACKEND_BOY_PC_READER` | BoyPCReader (windows only) |
 | `PRISM_BACKEND_PC_TALKER` | PCTalker (windows only) |
 | `PRISM_BACKEND_SENSE_READER` | Sense Reader screen reader (Windows) |

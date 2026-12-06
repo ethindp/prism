@@ -321,6 +321,9 @@
 		<constant name="ZOOM_TEXT" value="-5889690839739067271" enum="PrismBackendId">
 			ZoomText, on Windows.
 		</constant>
+		<constant name="DOLPHIN" value="2769188352670016959" enum="PrismBackendId">
+			Dolphin ScreenReader and SuperNova, on Windows.
+		</constant>
 		<constant name="BOY_PC_READER" value="2907841139227963407" enum="PrismBackendId">
 			The Boy PC Reader screen reader, on Windows.
 		</constant>

@@ -474,6 +474,8 @@ void GodotPrismContext::_bind_methods() {
   ClassDB::bind_integer_constant(get_class_static(), "PrismBackendId",
                                  "ZOOM_TEXT",
                                  id_to_godot(PRISM_BACKEND_ZOOM_TEXT));
+  ClassDB::bind_integer_constant(get_class_static(), "PrismBackendId", "DOLPHIN",
+                                 id_to_godot(PRISM_BACKEND_DOLPHIN));
   ClassDB::bind_integer_constant(get_class_static(), "PrismBackendId",
                                  "BOY_PC_READER",
                                  id_to_godot(PRISM_BACKEND_BOY_PC_READER));

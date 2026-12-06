@@ -233,6 +233,14 @@ prism_declare_backend(
   DOC
   "UI Automation")
 prism_declare_backend(
+  dolphin
+  SOURCE
+  dolphin.cpp
+  PLATFORM
+  WINDOWS
+  DOC
+  "Dolphin ScreenReader and SuperNova")
+prism_declare_backend(
   zoom_text
   SOURCE
   zoom_text.cpp

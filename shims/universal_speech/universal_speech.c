@@ -54,7 +54,7 @@ static UsSlot us_slots[] = {
         true,
         false,
     },
-    {L"Supernova", PRISM_BACKEND_INVALID, PRISM_SHIM_NULL, false, false},
+    {L"Supernova", PRISM_BACKEND_DOLPHIN, PRISM_SHIM_NULL, true, false},
     {L"ZoomText", PRISM_BACKEND_ZOOM_TEXT, PRISM_SHIM_NULL, true, false},
     {L"ZDSR", PRISM_BACKEND_ZDSR, PRISM_SHIM_NULL, true, false},
     {L"Cobra", PRISM_BACKEND_INVALID, PRISM_SHIM_NULL, false, false},

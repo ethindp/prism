@@ -330,6 +330,9 @@
 		<constant name="SENSE_READER" value="-1349003421657218318" enum="PrismBackendId">
 			The Sense Reader screen reader, on Windows.
 		</constant>
+		<constant name="DSR" value="-2311430617490799402" enum="PrismBackendId">
+			The DSR (Demirolcen Screen Reader) screen reader, on Windows.
+		</constant>
 		<constant name="SYSTEM_ACCESS" value="-8970903673761939786" enum="PrismBackendId">
 			The System Access screen reader, on Windows. Available only in builds that enable legacy backends.
 		</constant>

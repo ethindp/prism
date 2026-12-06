@@ -483,6 +483,8 @@ void GodotPrismContext::_bind_methods() {
   ClassDB::bind_integer_constant(get_class_static(), "PrismBackendId",
                                  "SENSE_READER",
                                  id_to_godot(PRISM_BACKEND_SENSE_READER));
+  ClassDB::bind_integer_constant(get_class_static(), "PrismBackendId", "DSR",
+                                 id_to_godot(PRISM_BACKEND_DSR));
   ClassDB::bind_integer_constant(get_class_static(), "PrismBackendId",
                                  "SYSTEM_ACCESS",
                                  id_to_godot(PRISM_BACKEND_SYSTEM_ACCESS));

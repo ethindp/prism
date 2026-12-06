@@ -53,6 +53,7 @@ jobs:
               - 'source/backends/pc_talker.cpp'
               - 'source/backends/boy_pc_reader.cpp'
               - 'source/backends/sense_reader.cpp'
+              - 'source/backends/dsr.cpp'
               - 'source/backends/gdk_speech.cpp'
               - 'source/speech_player.*'
               - '.github/actions/install-gdk/**'

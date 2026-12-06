@@ -108,6 +108,18 @@ The ZoomText backend communicates with ZoomText through a COM interface register
 
 The Sense Reader backend communicates with Sense Reader through a COM interface registered by the Sense Reader installer. The host process MUST be running on Windows, and the COM interface MUST be registered on the system; if it is not, `prism_backend_initialize` returns `PRISM_ERROR_BACKEND_NOT_AVAILABLE`.
 
+### DSR
+
+The DSR backend communicates with DSR (Demirolcen Screen Reader) through a named pipe that DSR opens in each Windows session, `\\.\pipe\DemirolcenScreenReader.Controller.<session>`, where `<session>` is the session identifier of the host process. DSR MUST therefore be running in the same session as the host process. The backend loads no library, and the application does not deploy anything for it. The protocol is described in the "Channel protocol" section of [DSR's client API reference](https://dsr.demirolcen.net/sdk/client-api).
+
+The runtime-supported probe and `prism_backend_initialize` both send DSR a request and wait for its answer; if DSR does not answer, `prism_backend_initialize` returns `PRISM_ERROR_BACKEND_NOT_AVAILABLE`. Every operation opens a new connection, so a backend instance keeps working after DSR is restarted. While DSR is not running, operations return `PRISM_ERROR_BACKEND_NOT_AVAILABLE`.
+
+An operation waits at most 500 milliseconds for DSR, including any time spent waiting while DSR serves another client. If DSR does not answer in time, `prism_backend_speak` and `prism_backend_output` return `PRISM_ERROR_SPEAK_FAILURE`, and `prism_backend_braille` and `prism_backend_stop` return `PRISM_ERROR_INTERNAL`.
+
+DSR does not accept text longer than 32,768 UTF-16 code units. For a longer text, `prism_backend_speak` and `prism_backend_output` return `PRISM_ERROR_SPEAK_FAILURE`, and `prism_backend_braille` returns `PRISM_ERROR_INTERNAL`, without sending anything to DSR.
+
+DSR does not report whether it is speaking; `prism_backend_is_speaking` returns `PRISM_ERROR_NOT_IMPLEMENTED`.
+
 ### PCTalker
 
 The PC-Talker backend communicates with PC-Talker through a client library distributed with PC-Talker. The host process MUST be running on Windows, and the library MUST be resolvable through the host process's library search order; if it is not, `prism_backend_initialize` returns `PRISM_ERROR_BACKEND_NOT_AVAILABLE`.

@@ -249,6 +249,14 @@ prism_declare_backend(
   DOC
   "SenseReader")
 prism_declare_backend(
+  dsr
+  SOURCE
+  dsr.cpp
+  PLATFORM
+  WINDOWS
+  DOC
+  "DSR")
+prism_declare_backend(
   pc_talker
   SOURCE
   pc_talker.cpp

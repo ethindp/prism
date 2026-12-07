@@ -33,8 +33,7 @@ constexpr DWORD mute_action = 141;
 constexpr DWORD screen_reader_system = 1;
 constexpr DWORD supernova_system = 4;
 
-// The 25.06 readers are 32-bit processes. The window handle in the mapping
-// occupies four bytes regardless of the architecture of the client.
+// Dolphin uses 32-bit data regardless of the architecture.
 struct SharedMemory {
   DWORD window;
   DWORD system;
@@ -123,16 +122,17 @@ public:
     shared = map_shared_memory(FILE_MAP_WRITE);
     if (!shared || get_endpoint(*shared).window == nullptr)
       return std::unexpected(BackendError::BackendNotAvailable);
-    event.Attach(
-        OpenEvent(SYNCHRONIZE | EVENT_MODIFY_STATE, FALSE, event_name));
-    if (event.m_h == nullptr)
+    auto *const opened_event =
+        OpenEvent(SYNCHRONIZE | EVENT_MODIFY_STATE, FALSE, event_name);
+    if (opened_event == nullptr)
       return std::unexpected(BackendError::BackendNotAvailable);
-    // The reader creates the section and event, but clients create the
-    // semaphore. Opening an existing semaphore alone would exclude the first
-    // client.
-    semaphore.Attach(CreateSemaphore(nullptr, 1, 1, semaphore_name));
-    if (semaphore.m_h == nullptr ||
-        WaitForSingleObject(semaphore.m_h, 100) != WAIT_OBJECT_0)
+    event.Attach(opened_event);
+    auto *const created_semaphore =
+        CreateSemaphore(nullptr, 1, 1, semaphore_name);
+    if (created_semaphore == nullptr)
+      return std::unexpected(BackendError::InternalBackendError);
+    semaphore.Attach(created_semaphore);
+    if (WaitForSingleObject(semaphore.m_h, 100) != WAIT_OBJECT_0)
       return std::unexpected(BackendError::InternalBackendError);
     acquired = true;
     endpoint = get_endpoint(*shared);
@@ -150,7 +150,6 @@ public:
     const auto size = input.empty() ? output.size() : input.size();
     if (size > shared->payload.size())
       return std::unexpected(BackendError::InvalidParam);
-
     // The event has no response sequence of its own. A timed-out request
     // cannot safely be replaced until the reader has acknowledged it.
     const auto previous_sequence = shared->sequence;
@@ -278,7 +277,7 @@ public:
     }
     if (wstr.empty())
       return {};
-    // The 25.06 readers acknowledge intermediate fragments without retaining
+    // Dolphin products acknowledge intermediate fragments without retaining
     // them. Each speech command must fit in the section in its entirety.
     return connection.request(
         Operation::Command, speak_command,

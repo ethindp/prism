@@ -1,6 +1,9 @@
-/* auto-generated on 2026-10-05 10:02:05 -0400. Do not edit! */
+/* auto-generated on 2026-12-05 11:43:23 -0500. Do not edit! */
 /* begin file src\simdutf.cpp */
 #include "simdutf.h"
+// Overridden by kernels that must clear the upper vector state before calling
+// scalar code (see simdutf/haswell/begin.h).
+#define SIMDUTF_VZEROUPPER() (void)0
 
 /* begin file src\encoding_types.cpp */
 
@@ -17,6 +20,8 @@ std::string_view to_string(encoding_type bom) {
     return "UTF32 big-endian";
   case UTF8:
     return "UTF8";
+  case Latin1:
+    return "Latin1";
   case unspecified:
     return "unknown";
   default:
@@ -76,6 +81,9 @@ namespace simdutf {
 // deliberately empty
 }
 /* end file src\error.cpp */
+#ifndef SIMDUTF_REGULAR_VISUAL_STUDIO
+SIMDUTF_DISABLE_UNUSED_WARNING
+#endif
 // The large tables should be included once and they
 // should not depend on a kernel.
 /* begin file src\tables\utf8_to_utf16_tables.h */
@@ -906,6 +914,109 @@ const uint8_t utf8bigindex[4096][2] = {
 
 #endif // SIMDUTF_UTF8_TO_UTF16_TABLES_H
 /* end file src\tables\utf8_to_utf16_tables.h */
+/* begin file src\tables\utf8_to_latin1_tables.h */
+#ifndef SIMDUTF_UTF8_TO_LATIN1_TABLES_H
+#define SIMDUTF_UTF8_TO_LATIN1_TABLES_H
+#include <cstdint>
+
+namespace simdutf {
+namespace {
+namespace tables {
+namespace utf8_to_latin1 {
+constexpr uint64_t pack_8[256] = {
+    0x0000000000000000, 0x0000000000000000, 0x0000000000000001,
+    0x0000000000000100, 0x0000000000000002, 0x0000000000000200,
+    0x0000000000000201, 0x0000000000020100, 0x0000000000000003,
+    0x0000000000000300, 0x0000000000000301, 0x0000000000030100,
+    0x0000000000000302, 0x0000000000030200, 0x0000000000030201,
+    0x0000000003020100, 0x0000000000000004, 0x0000000000000400,
+    0x0000000000000401, 0x0000000000040100, 0x0000000000000402,
+    0x0000000000040200, 0x0000000000040201, 0x0000000004020100,
+    0x0000000000000403, 0x0000000000040300, 0x0000000000040301,
+    0x0000000004030100, 0x0000000000040302, 0x0000000004030200,
+    0x0000000004030201, 0x0000000403020100, 0x0000000000000005,
+    0x0000000000000500, 0x0000000000000501, 0x0000000000050100,
+    0x0000000000000502, 0x0000000000050200, 0x0000000000050201,
+    0x0000000005020100, 0x0000000000000503, 0x0000000000050300,
+    0x0000000000050301, 0x0000000005030100, 0x0000000000050302,
+    0x0000000005030200, 0x0000000005030201, 0x0000000503020100,
+    0x0000000000000504, 0x0000000000050400, 0x0000000000050401,
+    0x0000000005040100, 0x0000000000050402, 0x0000000005040200,
+    0x0000000005040201, 0x0000000504020100, 0x0000000000050403,
+    0x0000000005040300, 0x0000000005040301, 0x0000000504030100,
+    0x0000000005040302, 0x0000000504030200, 0x0000000504030201,
+    0x0000050403020100, 0x0000000000000006, 0x0000000000000600,
+    0x0000000000000601, 0x0000000000060100, 0x0000000000000602,
+    0x0000000000060200, 0x0000000000060201, 0x0000000006020100,
+    0x0000000000000603, 0x0000000000060300, 0x0000000000060301,
+    0x0000000006030100, 0x0000000000060302, 0x0000000006030200,
+    0x0000000006030201, 0x0000000603020100, 0x0000000000000604,
+    0x0000000000060400, 0x0000000000060401, 0x0000000006040100,
+    0x0000000000060402, 0x0000000006040200, 0x0000000006040201,
+    0x0000000604020100, 0x0000000000060403, 0x0000000006040300,
+    0x0000000006040301, 0x0000000604030100, 0x0000000006040302,
+    0x0000000604030200, 0x0000000604030201, 0x0000060403020100,
+    0x0000000000000605, 0x0000000000060500, 0x0000000000060501,
+    0x0000000006050100, 0x0000000000060502, 0x0000000006050200,
+    0x0000000006050201, 0x0000000605020100, 0x0000000000060503,
+    0x0000000006050300, 0x0000000006050301, 0x0000000605030100,
+    0x0000000006050302, 0x0000000605030200, 0x0000000605030201,
+    0x0000060503020100, 0x0000000000060504, 0x0000000006050400,
+    0x0000000006050401, 0x0000000605040100, 0x0000000006050402,
+    0x0000000605040200, 0x0000000605040201, 0x0000060504020100,
+    0x0000000006050403, 0x0000000605040300, 0x0000000605040301,
+    0x0000060504030100, 0x0000000605040302, 0x0000060504030200,
+    0x0000060504030201, 0x0006050403020100, 0x0000000000000007,
+    0x0000000000000700, 0x0000000000000701, 0x0000000000070100,
+    0x0000000000000702, 0x0000000000070200, 0x0000000000070201,
+    0x0000000007020100, 0x0000000000000703, 0x0000000000070300,
+    0x0000000000070301, 0x0000000007030100, 0x0000000000070302,
+    0x0000000007030200, 0x0000000007030201, 0x0000000703020100,
+    0x0000000000000704, 0x0000000000070400, 0x0000000000070401,
+    0x0000000007040100, 0x0000000000070402, 0x0000000007040200,
+    0x0000000007040201, 0x0000000704020100, 0x0000000000070403,
+    0x0000000007040300, 0x0000000007040301, 0x0000000704030100,
+    0x0000000007040302, 0x0000000704030200, 0x0000000704030201,
+    0x0000070403020100, 0x0000000000000705, 0x0000000000070500,
+    0x0000000000070501, 0x0000000007050100, 0x0000000000070502,
+    0x0000000007050200, 0x0000000007050201, 0x0000000705020100,
+    0x0000000000070503, 0x0000000007050300, 0x0000000007050301,
+    0x0000000705030100, 0x0000000007050302, 0x0000000705030200,
+    0x0000000705030201, 0x0000070503020100, 0x0000000000070504,
+    0x0000000007050400, 0x0000000007050401, 0x0000000705040100,
+    0x0000000007050402, 0x0000000705040200, 0x0000000705040201,
+    0x0000070504020100, 0x0000000007050403, 0x0000000705040300,
+    0x0000000705040301, 0x0000070504030100, 0x0000000705040302,
+    0x0000070504030200, 0x0000070504030201, 0x0007050403020100,
+    0x0000000000000706, 0x0000000000070600, 0x0000000000070601,
+    0x0000000007060100, 0x0000000000070602, 0x0000000007060200,
+    0x0000000007060201, 0x0000000706020100, 0x0000000000070603,
+    0x0000000007060300, 0x0000000007060301, 0x0000000706030100,
+    0x0000000007060302, 0x0000000706030200, 0x0000000706030201,
+    0x0000070603020100, 0x0000000000070604, 0x0000000007060400,
+    0x0000000007060401, 0x0000000706040100, 0x0000000007060402,
+    0x0000000706040200, 0x0000000706040201, 0x0000070604020100,
+    0x0000000007060403, 0x0000000706040300, 0x0000000706040301,
+    0x0000070604030100, 0x0000000706040302, 0x0000070604030200,
+    0x0000070604030201, 0x0007060403020100, 0x0000000000070605,
+    0x0000000007060500, 0x0000000007060501, 0x0000000706050100,
+    0x0000000007060502, 0x0000000706050200, 0x0000000706050201,
+    0x0000070605020100, 0x0000000007060503, 0x0000000706050300,
+    0x0000000706050301, 0x0000070605030100, 0x0000000706050302,
+    0x0000070605030200, 0x0000070605030201, 0x0007060503020100,
+    0x0000000007060504, 0x0000000706050400, 0x0000000706050401,
+    0x0000070605040100, 0x0000000706050402, 0x0000070605040200,
+    0x0000070605040201, 0x0007060504020100, 0x0000000706050403,
+    0x0000070605040300, 0x0000070605040301, 0x0007060504030100,
+    0x0000070605040302, 0x0007060504030200, 0x0007060504030201,
+    0x0706050403020100};
+} // namespace utf8_to_latin1
+} // namespace tables
+} // unnamed namespace
+} // namespace simdutf
+
+#endif // SIMDUTF_UTF8_TO_LATIN1_TABLES_H
+/* end file src\tables\utf8_to_latin1_tables.h */
 /* begin file src\tables\utf16_to_utf8_tables.h */
 // file generated by scripts/sse_convert_utf16_to_utf8.py
 #ifndef SIMDUTF_UTF16_TO_UTF8_TABLES_H
@@ -1738,9 +1849,6 @@ const uint8_t pack_utf32_to_utf16be[16][16] = {
 // only for peculiar build targets.
 
 // The best choice should always come first!
-#ifndef SIMDUTF_REGULAR_VISUAL_STUDIO
-SIMDUTF_DISABLE_UNUSED_WARNING
-#endif
 /* begin file src\simdutf\arm64.h */
 #ifndef SIMDUTF_ARM64_H
 #define SIMDUTF_ARM64_H
@@ -3848,6 +3956,13 @@ SIMDUTF_TARGET_ICELAKE
 SIMDUTF_DISABLE_GCC_WARNING(-Wmaybe-uninitialized)
 // clang-format on
 #endif // end of workaround
+
+// GCC (since GCC 10, with -fipa-ra) may omit vzeroupper before calling the
+// scalar routines, which are compiled for the baseline target and use legacy
+// SSE instructions. Calling them with dirty upper YMM/ZMM state is very slow
+// on some Intel processors, so we clear the upper state explicitly.
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() _mm256_zeroupper()
 /* end file src\simdutf\icelake\begin.h */
   // Declarations
 /* begin file src\simdutf\icelake\bitmanipulation.h */
@@ -4067,6 +4182,9 @@ SIMDUTF_UNTARGET_REGION
                         // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105593
 SIMDUTF_POP_DISABLE_WARNINGS
 #endif // end of workaround
+
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() (void)0
 /* end file src\simdutf\icelake\end.h */
 
 #endif // SIMDUTF_IMPLEMENTATION_ICELAKE
@@ -4550,6 +4668,13 @@ SIMDUTF_TARGET_HASWELL
 SIMDUTF_DISABLE_GCC_WARNING(-Wmaybe-uninitialized)
 // clang-format on
 #endif // end of workaround
+
+// GCC (since GCC 10, with -fipa-ra) may omit vzeroupper before calling the
+// scalar routines, which are compiled for the baseline target and use legacy
+// SSE instructions. Calling them with dirty upper YMM/ZMM state is very slow
+// on some Intel processors, so we clear the upper state explicitly.
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() _mm256_zeroupper()
 /* end file src\simdutf\haswell\begin.h */
   // Declarations
 /* begin file src\simdutf\haswell\bitmanipulation.h */
@@ -5188,6 +5313,16 @@ template <typename T> struct simd16x32 {
         .to_bitmask();
   }
   simdutf_really_inline uint64_t not_in_range(const T low, const T high) const {
+    const T span = static_cast<T>(high - low);
+    if ((span & static_cast<T>(span + 1)) == 0 && (low & span) == 0) {
+      // Aligned power-of-two block, such as the surrogates: one AND and
+      // one compare, instead of a min/max and a compare per bound.
+      const simd16<T> keep = simd16<T>::splat(static_cast<T>(~span));
+      const simd16<T> base = simd16<T>::splat(low);
+      return ~simd16x32<bool>((this->chunks[0] & keep) == base,
+                              (this->chunks[1] & keep) == base)
+                  .to_bitmask();
+    }
     const simd16<T> mask_low = simd16<T>::splat(static_cast<T>(low - 1));
     const simd16<T> mask_high = simd16<T>::splat(static_cast<T>(high + 1));
     return simd16x32<bool>(
@@ -5197,9 +5332,11 @@ template <typename T> struct simd16x32 {
   }
 }; // struct simd16x32<T>
 
+#if SIMDUTF_FEATURE_UTF16
 simd16<uint16_t> min(const simd16<uint16_t> a, simd16<uint16_t> b) {
   return _mm256_min_epu16(a.value, b.value);
 }
+#endif // SIMDUTF_FEATURE_UTF16
 /* end file src\simdutf\haswell\simd16-inl.h */
 /* begin file src\simdutf\haswell\simd32-inl.h */
 template <typename T> struct simd32;
@@ -5377,6 +5514,9 @@ SIMDUTF_UNTARGET_REGION
                         // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105593
 SIMDUTF_POP_DISABLE_WARNINGS
 #endif // end of workaround
+
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() (void)0
 /* end file src\simdutf\haswell\end.h */
 
 #endif // SIMDUTF_IMPLEMENTATION_HASWELL
@@ -6453,6 +6593,18 @@ template <typename T> struct simd16x32 {
   }
 
   simdutf_really_inline uint64_t not_in_range(const T low, const T high) const {
+    const T span = static_cast<T>(high - low);
+    if ((span & static_cast<T>(span + 1)) == 0 && (low & span) == 0) {
+      // Aligned power-of-two block, such as the surrogates: one AND and
+      // one compare, instead of a min/max and a compare per bound.
+      const simd16<T> keep = simd16<T>::splat(static_cast<T>(~span));
+      const simd16<T> base = simd16<T>::splat(low);
+      return ~simd16x32<bool>((this->chunks[0] & keep) == base,
+                              (this->chunks[1] & keep) == base,
+                              (this->chunks[2] & keep) == base,
+                              (this->chunks[3] & keep) == base)
+                  .to_bitmask();
+    }
     const simd16<T> mask_low = simd16<T>::splat(static_cast<T>(low - 1));
     const simd16<T> mask_high = simd16<T>::splat(static_cast<T>(high + 1));
     return simd16x32<bool>(
@@ -6464,9 +6616,11 @@ template <typename T> struct simd16x32 {
   }
 }; // struct simd16x32<T>
 
+#if SIMDUTF_FEATURE_UTF16
 simd16<uint16_t> min(const simd16<uint16_t> a, simd16<uint16_t> b) {
   return _mm_min_epu16(a.value, b.value);
 }
+#endif // SIMDUTF_FEATURE_UTF16
 /* end file src\simdutf\westmere\simd16-inl.h */
 /* begin file src\simdutf\westmere\simd32-inl.h */
 template <typename T> struct simd32;
@@ -8763,12 +8917,12 @@ public:
   simdutf_warn_unused size_t utf8_length_from_utf16be(
       const char16_t *input, size_t length) const noexcept override;
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
-#if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32
+#if SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
   simdutf_warn_unused size_t utf32_length_from_utf16le(
       const char16_t *input, size_t length) const noexcept override;
   simdutf_warn_unused size_t utf32_length_from_utf16be(
       const char16_t *input, size_t length) const noexcept override;
-#endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32
+#endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
   simdutf_warn_unused size_t utf16_length_from_utf8(
       const char *input, size_t length) const noexcept override;
@@ -8796,10 +8950,10 @@ public:
   simdutf_warn_unused size_t utf16_length_from_utf32(
       const char32_t *input, size_t length) const noexcept override;
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
-#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_UTF32
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
   simdutf_warn_unused size_t utf32_length_from_utf8(
       const char *input, size_t length) const noexcept override;
-#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_UTF32
+#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
   simdutf_warn_unused size_t latin1_length_from_utf8(
       const char *input, size_t length) const noexcept override;
@@ -9350,6 +9504,10 @@ public:
   simdutf_warn_unused size_t binary_length_from_base64(
       const char16_t *input, size_t length) const noexcept override;
 #endif // SIMDUTF_FEATURE_BASE64
+
+#ifdef SIMDUTF_INTERNAL_TESTS
+  virtual std::vector<TestProcedure> internal_tests() const override;
+#endif
 };
 
 } // namespace lasx
@@ -9379,6 +9537,10 @@ SIMDUTF_TARGET_LASX
 // This should be the correct header whether
 // you use visual studio or other compilers.
 #include <lsxintrin.h>
+#if defined(__clang__) && !defined(__loongarch_asx)
+  #define __loongarch_asx 1
+  #define SIMDUTF_UNDEF_LOONGARCH_ASX 1
+#endif
 #include <lasxintrin.h>
 
 #if defined(__loongarch_asx)
@@ -9469,6 +9631,11 @@ static inline __m128i lasx_extracti128_hi(__m256i in) {
                    : [in] "f"(in));
   return out;
 }
+#endif
+
+#ifdef SIMDUTF_UNDEF_LOONGARCH_ASX
+  #undef __loongarch_asx
+  #undef SIMDUTF_UNDEF_LOONGARCH_ASX
 #endif
 
 /*
@@ -9656,11 +9823,12 @@ template <uint32_t x> constexpr __m256i lasx_splat_u32_aux() {
   #define lasx_splat_u32(v) lasx_splat_u32_aux<(v)>()
 #endif // QEMU_VLDI_BUG
 
-#ifndef lsx_splat_u16
-  #ifdef QEMU_VLDI_BUG
-    #define lsx_splat_u16(v) __lsx_vreplgr2vr_h(v)
-    #define lsx_splat_u32(v) __lsx_vreplgr2vr_w(v)
-  #else
+#ifdef QEMU_VLDI_BUG
+  #define lsx_splat_u16(v) __lsx_vreplgr2vr_h(v)
+  #define lsx_splat_u32(v) __lsx_vreplgr2vr_w(v)
+#else
+namespace simdutf {
+namespace lasx {
 namespace {
 template <uint16_t x> constexpr __m128i lsx_splat_u16_aux() {
   return ((int16_t(x) < 512) && (int16_t(x) > -512))
@@ -9684,10 +9852,11 @@ template <uint32_t x> constexpr __m128i lsx_splat_u32_aux() {
                     : __lsx_vreplgr2vr_w(x));
 }
 } // namespace
-    #define lsx_splat_u16(v) lsx_splat_u16_aux<(v)>()
-    #define lsx_splat_u32(v) lsx_splat_u32_aux<(v)>()
-  #endif // QEMU_VLDI_BUG
-#endif   // lsx_splat_u16
+} // namespace lasx
+} // namespace simdutf
+  #define lsx_splat_u16(v) lsx_splat_u16_aux<(v)>()
+  #define lsx_splat_u32(v) lsx_splat_u32_aux<(v)>()
+#endif // QEMU_VLDI_BUG
 
 #endif //  SIMDUTF_LASX_INTRINSICS_H
 /* end file src\simdutf\lasx\intrinsics.h */
@@ -10011,11 +10180,7 @@ template <> struct simd8<bool> : base8<bool> {
     uint32_t mask1 = __lasx_xvpickve2gr_wu(mask, 4);
     return (mask0 | (mask1 << 16));
   }
-  simdutf_really_inline bool any() const {
-    if (__lasx_xbz_b(this->value))
-      return false;
-    return true;
-  }
+  simdutf_really_inline bool any() const { return !__lasx_xbz_v(this->value); }
   simdutf_really_inline simd8<bool> operator~() const { return *this ^ true; }
 };
 
@@ -11165,11 +11330,12 @@ public:
 // #define QEMU_VLDI_BUG 1
 #endif
 
-#ifndef lsx_splat_u16
-  #ifdef QEMU_VLDI_BUG
-    #define lsx_splat_u16(v) __lsx_vreplgr2vr_h(v)
-    #define lsx_splat_u32(v) __lsx_vreplgr2vr_w(v)
-  #else
+#ifdef QEMU_VLDI_BUG
+  #define lsx_splat_u16(v) __lsx_vreplgr2vr_h(v)
+  #define lsx_splat_u32(v) __lsx_vreplgr2vr_w(v)
+#else
+namespace simdutf {
+namespace lsx {
 namespace {
 template <uint16_t x> constexpr __m128i lsx_splat_u16_aux() {
   return ((int16_t(x) < 512) && (int16_t(x) > -512))
@@ -11193,11 +11359,12 @@ template <uint32_t x> constexpr __m128i lsx_splat_u32_aux() {
                     : __lsx_vreplgr2vr_w(x));
 }
 } // namespace
-    #define lsx_splat_u16(v) lsx_splat_u16_aux<(v)>()
-    #define lsx_splat_u32(v) lsx_splat_u32_aux<(v)>()
-  #endif // QEMU_VLDI_BUG
-#endif   // lsx_splat_u16
-#endif   //  SIMDUTF_LSX_INTRINSICS_H
+} // namespace lsx
+} // namespace simdutf
+  #define lsx_splat_u16(v) lsx_splat_u16_aux<(v)>()
+  #define lsx_splat_u32(v) lsx_splat_u32_aux<(v)>()
+#endif // QEMU_VLDI_BUG
+#endif //  SIMDUTF_LSX_INTRINSICS_H
 /* end file src\simdutf\lsx\intrinsics.h */
 /* begin file src\simdutf\lsx\bitmanipulation.h */
 #ifndef SIMDUTF_LSX_BITMANIPULATION_H
@@ -14292,7 +14459,7 @@ simdutf_warn_unused result atomic_base64_to_binary_safe_impl(
   // Arbitrary block sizes: 4KB for input.
   constexpr size_t buffer_size = 4096;
     #endif
-  std::array<char, buffer_size> temp_buffer;
+  simdutf_indeterminate std::array<char, buffer_size> temp_buffer;
   const char_type *const input_init = input;
   size_t actual_out = 0;
   bool last_chunk = false;
@@ -15184,7 +15351,18 @@ utf16_length_from_utf8_with_replacement(const char *input,
                                         size_t length) noexcept {
   utf8_to_utf16_result out;
   size_t pos = 0;
+  int short_prefixes = 0;
   while (pos < length) {
+    if (short_prefixes >= 2 &&
+        out.error_count == utf8_to_utf16_result::max_errors) {
+      bool tail_error = false;
+      out.count += scalar::utf8_to_utf16::count_with_replacement(
+          input + pos, length - pos, tail_error);
+      if (tail_error) {
+        out.more_errors = true;
+      }
+      return out;
+    }
     const utf8_result validation =
         validate_utf8_with_counts(input + pos, length - pos);
     if (validation.error == error_code::SUCCESS) {
@@ -15213,6 +15391,11 @@ utf16_length_from_utf8_with_replacement(const char *input,
       out.error_count += 1;
     } else {
       out.more_errors = true;
+    }
+    if (validation.input_count >= dense_prefix_limit) {
+      short_prefixes = 0;
+    } else if (validation.input_count != 0) {
+      short_prefixes += 1;
     }
     pos = err + skip;
   }
@@ -15472,7 +15655,7 @@ size_t atomic_binary_to_base64(const char *input, size_t length, char *output,
   // Arbitrary block sizes: 3KB for input which produces 4KB in output.
   constexpr size_t input_block_size = 1024 * 3;
     #endif
-  std::array<char, input_block_size> inbuf;
+  simdutf_indeterminate std::array<char, input_block_size> inbuf;
   for (size_t i = 0; i < length; i += input_block_size) {
     const size_t current_block_size = detail::min(input_block_size, length - i);
     simdutf::scalar::memcpy_atomic_read(inbuf.data(), input + i,
@@ -15649,6 +15832,133 @@ SIMDUTF_DISABLE_UNDESIRED_WARNINGS
 // redefining SIMDUTF_IMPLEMENTATION to "arm64"
 // #define SIMDUTF_IMPLEMENTATION arm64
 /* end file src\simdutf\arm64\begin.h */
+#if SIMDUTF_FEATURE_BASE64
+/* begin file src\generic\base64_lines.h */
+/**
+ * Fast path for base64 split into lines of a fixed length (MIME, PEM).
+ *
+ * Inspired by ffbase64 by Peter Fors, a decoder specialized for MIME base64
+ * with 76-character CRLF lines: https://github.com/vtlmks/ffbase64
+ */
+namespace simdutf {
+namespace arm64 {
+namespace {
+namespace base64_lines {
+
+struct step {
+  uint64_t blend;
+  uint16_t expect;
+  uint16_t mask;
+  uint8_t gap;
+  uint8_t advance;
+  uint8_t check;
+};
+
+constexpr size_t max_cycle = 128;
+constexpr size_t max_group = 4;
+
+struct progress {
+  size_t read;
+  size_t written;
+};
+
+struct plan {
+  size_t cycle;
+  size_t eol;
+  size_t skip;  // line-ending characters at src, before the first block
+  size_t start; // step of the first block
+  step steps[max_cycle + max_group - 1];
+};
+
+simdutf_really_inline uint16_t check_eol(const char *src, const step &s) {
+  uint16_t word;
+  std::memcpy(&word, src + s.check, sizeof(word));
+  return uint16_t((word ^ s.expect) & s.mask);
+}
+
+simdutf_really_inline bool has_room(const char *src, const char *srcend,
+                                    size_t offset = 0) {
+  return size_t(srcend - src) >= offset + 68;
+}
+
+// Plans for lines of 64 to max_line characters (max_line <= 1022).
+//
+// The first line starts `consumed` characters before src. The caller has
+// already decoded those characters as plain base64 blocks, so they hold no
+// line break; consumed is a multiple of 64. The plan resumes at step
+// consumed / 64 of the cycle, or, if the first line ends exactly at src,
+// after its line ending (skip), at the start of the cycle.
+static inline bool make_plan(const char *src, size_t len, plan &p,
+                             size_t min_len, size_t consumed = 0,
+                             size_t max_line = 1022) {
+  if (len < min_len || consumed > max_line) {
+    return false;
+  }
+  const size_t limit = max_line + 2 - consumed;
+  const void *newline = std::memchr(src, '\n', len < limit ? len : limit);
+  if (newline == nullptr) {
+    return false;
+  }
+  const size_t r = size_t(static_cast<const char *>(newline) - src);
+  const size_t eol = (r > 0 && src[r - 1] == '\r') ? 2 : 1;
+  const size_t line = consumed + r + 1 - eol;
+  if (line < 64 || line > max_line || line < consumed) {
+    return false;
+  }
+  size_t g = line, h = 64;
+  while (h != 0) {
+    const size_t t = g % h;
+    g = h;
+    h = t;
+  }
+  const size_t cycle = line / g;
+  if (cycle > max_cycle) {
+    return false;
+  }
+  p.cycle = cycle;
+  p.eol = eol;
+  // When line == consumed, the first line ends at src: skip its line ending
+  // and start a new cycle (consumed / 64 == cycle).
+  p.skip = line == consumed ? eol : 0;
+  p.start = line == consumed ? 0 : consumed / 64;
+  const uint8_t eol_bytes[2] = {uint8_t(eol == 2 ? '\r' : '\n'), uint8_t('\n')};
+  const uint8_t full_bytes[2] = {0xff, uint8_t(eol == 2 ? 0xff : 0)};
+  uint16_t expect;
+  uint16_t full;
+  std::memcpy(&expect, eol_bytes, sizeof(expect));
+  std::memcpy(&full, full_bytes, sizeof(full));
+  size_t to_gap = line;
+  for (size_t i = 0; i < cycle; i++) {
+    step &s = p.steps[i];
+    s.expect = expect;
+    if (to_gap <= 64) {
+      s.gap = uint8_t(to_gap);
+      s.blend = to_gap == 64 ? 0 : ~uint64_t(0) << to_gap;
+      s.advance = uint8_t(64 + eol);
+      s.check = uint8_t(to_gap);
+      s.mask = full;
+      to_gap = line - (64 - to_gap);
+    } else {
+      s.gap = 64;
+      s.blend = 0;
+      s.advance = 64;
+      s.check = 0;
+      s.mask = 0;
+      to_gap -= 64;
+    }
+  }
+  for (size_t i = cycle; i < cycle + max_group - 1; i++) {
+    p.steps[i] = p.steps[i % cycle];
+  }
+  return true;
+}
+
+} // namespace base64_lines
+} // unnamed namespace
+} // namespace arm64
+} // namespace simdutf
+/* end file src\generic\base64_lines.h */
+#endif // SIMDUTF_FEATURE_BASE64
 namespace simdutf {
 namespace arm64 {
 namespace {
@@ -15657,14 +15967,12 @@ namespace {
 #endif
 using namespace simd;
 
-#if SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||                \
-    SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline bool is_ascii(const simd8x64<uint8_t> &input) {
   simd8<uint8_t> bits = input.reduce_or();
   return bits.max_val() < 0b10000000u;
 }
-#endif // SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||
-       // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline simd8<bool>
@@ -15942,71 +16250,57 @@ void utf16fix_neon_64bits(const char16_t *in, size_t n, char16_t *out) {
 #if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
 /* begin file src\arm64\arm_validate_utf16.cpp */
 template <endianness big_endian>
+simdutf_really_inline bool arm_validate_utf16_last_block(const char16_t *start,
+                                                         const char16_t *end) {
+  const char16_t *input = end - 16;
+  const bool prev_is_lead =
+      input != start &&
+      (scalar::utf16::swap_if_needed<big_endian>(input[-1]) & 0xfc00) == 0xd800;
+  const uint8x16_t b0 = vld1q_u8(reinterpret_cast<const uint8_t *>(input));
+  const uint8x16_t b1 = vld1q_u8(reinterpret_cast<const uint8_t *>(input + 8));
+  const simd8<uint8_t> in =
+      big_endian == endianness::LITTLE ? vuzp2q_u8(b0, b1) : vuzp1q_u8(b0, b1);
+  const uint8x16_t top = in & simd8<uint8_t>::splat(0xfc);
+  const uint8x16_t lead = vceqq_u8(top, simd8<uint8_t>::splat(0xd8));
+  const uint8x16_t trail = vceqq_u8(top, simd8<uint8_t>::splat(0xdc));
+  const uint8x16_t prev = vdupq_n_u8(prev_is_lead ? 0xff : 0);
+  const uint8x16_t err = vorrq_u8(veorq_u8(vextq_u8(prev, lead, 15), trail),
+                                  vextq_u8(lead, vdupq_n_u8(0), 15));
+  return simd8<bool>(err).to_bitmask64() == 0;
+}
+
+template <endianness big_endian>
 const char16_t *arm_validate_utf16(const char16_t *input, size_t size) {
+  const char16_t *start = input;
   const char16_t *end = input + size;
   const auto v_d8 = simd8<uint8_t>::splat(0xd8);
-  const auto v_f8 = simd8<uint8_t>::splat(0xf8);
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
+  uint8x16_t prev_lead = vdupq_n_u8(0);
   while (end - input >= 16) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
-    auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
-    if constexpr (!match_system(big_endian)) {
-      in0 = vreinterpretq_u16_u8(vrev16q_u8(vreinterpretq_u8_u16(in0)));
-      in1 = vreinterpretq_u16_u8(vrev16q_u8(vreinterpretq_u8_u16(in1)));
+    const uint8x16_t b0 = vld1q_u8(reinterpret_cast<const uint8_t *>(input));
+    const uint8x16_t b1 =
+        vld1q_u8(reinterpret_cast<const uint8_t *>(input + 8));
+    const simd8<uint8_t> in = big_endian == endianness::LITTLE
+                                  ? vuzp2q_u8(b0, b1)
+                                  : vuzp1q_u8(b0, b1);
+    const uint8x16_t top = in & v_fc;
+    const uint8x16_t lead = vceqq_u8(top, v_d8);
+    const uint8x16_t trail = vceqq_u8(top, v_dc);
+    const uint8x16_t err = veorq_u8(vextq_u8(prev_lead, lead, 15), trail);
+    if (simd8<bool>(err).to_bitmask64() != 0) {
+      return nullptr;
     }
-    const auto t0 = in0.shr<8>();
-    const auto t1 = in1.shr<8>();
-    const simd8<uint8_t> in = simd16<uint16_t>::pack(t0, t1);
-    // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
-    const uint64_t surrogates_wordmask = ((in & v_f8) == v_d8).to_bitmask64();
-    if (surrogates_wordmask == 0) {
-      input += 16;
-    } else {
-      // 2. We have some surrogates that have to be distinguished:
-      //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
-      //    - high surrogates: 0b1101'11xx'yyyy'yyyy (0xDC00..0xDFFF)
-      //
-      //    Fact: high surrogate has 11th bit set (3rd bit in the higher word)
-
-      // V - non-surrogate code units
-      //     V = not surrogates_wordmask
-      const uint64_t V = ~surrogates_wordmask;
-
-      // H - word-mask for high surrogates: the six highest bits are 0b1101'11
-      const auto vH = ((in & v_fc) == v_dc);
-      const uint64_t H = vH.to_bitmask64();
-
-      // L - word mask for low surrogates
-      //     L = not H and surrogates_wordmask
-      const uint64_t L = ~H & surrogates_wordmask;
-
-      const uint64_t a =
-          L & (H >> 4); // A low surrogate must be followed by high one.
-                        // (A low surrogate placed in the 7th register's word
-                        // is an exception we handle.)
-      const uint64_t b =
-          a << 4; // Just mark that the opposite fact is hold,
-                  // thanks to that we have only two masks for valid case.
-      const uint64_t c = V | a | b; // Combine all the masks into the final one.
-      if (c == ~0ull) {
-        // The whole input register contains valid UTF-16, i.e.,
-        // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0xfffffffffffffffull) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
-      } else {
-        return nullptr;
-      }
-    }
+    prev_lead = lead;
+    input += 16;
+  }
+  const bool carry = vgetq_lane_u8(prev_lead, 15) != 0;
+  if (size >= 16 && (input != end || carry)) {
+    return arm_validate_utf16_last_block<big_endian>(start, end) ? end
+                                                                 : nullptr;
   }
   return input;
 }
@@ -16040,71 +16334,35 @@ const result arm_validate_utf16_with_errors(const char16_t *input,
   const char16_t *end = input + size;
 
   const auto v_d8 = simd8<uint8_t>::splat(0xd8);
-  const auto v_f8 = simd8<uint8_t>::splat(0xf8);
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
+  uint8x16_t prev_lead = vdupq_n_u8(0);
   while (input + 16 < end) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
-    auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
-
-    if constexpr (!match_system(big_endian)) {
-      in0 = vreinterpretq_u16_u8(vrev16q_u8(vreinterpretq_u8_u16(in0)));
-      in1 = vreinterpretq_u16_u8(vrev16q_u8(vreinterpretq_u8_u16(in1)));
+    const uint8x16_t b0 = vld1q_u8(reinterpret_cast<const uint8_t *>(input));
+    const uint8x16_t b1 =
+        vld1q_u8(reinterpret_cast<const uint8_t *>(input + 8));
+    const simd8<uint8_t> in = big_endian == endianness::LITTLE
+                                  ? vuzp2q_u8(b0, b1)
+                                  : vuzp1q_u8(b0, b1);
+    const uint8x16_t top = in & v_fc;
+    const uint8x16_t lead = vceqq_u8(top, v_d8);
+    const uint8x16_t trail = vceqq_u8(top, v_dc);
+    const uint8x16_t err = veorq_u8(vextq_u8(prev_lead, lead, 15), trail);
+    if (simd8<bool>(err).to_bitmask64() != 0) {
+      return result(error_code::SURROGATE,
+                    (input - start) - (vgetq_lane_u8(prev_lead, 15) != 0));
     }
-    const auto t0 = in0.shr<8>();
-    const auto t1 = in1.shr<8>();
-    const simd8<uint8_t> in = simd16<uint16_t>::pack(t0, t1);
-    // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
-    const uint64_t surrogates_wordmask = ((in & v_f8) == v_d8).to_bitmask64();
-    if (surrogates_wordmask == 0) {
-      input += 16;
-    } else {
-      // 2. We have some surrogates that have to be distinguished:
-      //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
-      //    - high surrogates: 0b1101'11xx'yyyy'yyyy (0xDC00..0xDFFF)
-      //
-      //    Fact: high surrogate has 11th bit set (3rd bit in the higher word)
-
-      // V - non-surrogate code units
-      //     V = not surrogates_wordmask
-      const uint64_t V = ~surrogates_wordmask;
-
-      // H - word-mask for high surrogates: the six highest bits are 0b1101'11
-      const auto vH = ((in & v_fc) == v_dc);
-      const uint64_t H = vH.to_bitmask64();
-
-      // L - word mask for low surrogates
-      //     L = not H and surrogates_wordmask
-      const uint64_t L = ~H & surrogates_wordmask;
-
-      const uint64_t a =
-          L & (H >> 4); // A low surrogate must be followed by high one.
-                        // (A low surrogate placed in the 7th register's word
-                        // is an exception we handle.)
-      const uint64_t b =
-          a << 4; // Just mark that the opposite fact is hold,
-                  // thanks to that we have only two masks for valid case.
-      const uint64_t c = V | a | b; // Combine all the masks into the final one.
-      if (c == ~0ull) {
-        // The whole input register contains valid UTF-16, i.e.,
-        // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0xfffffffffffffffull) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
-      } else {
-        return result(error_code::SURROGATE, input - start);
-      }
-    }
+    prev_lead = lead;
+    input += 16;
   }
-  return result(error_code::SUCCESS, input - start);
+  if (size >= 16 && arm_validate_utf16_last_block<big_endian>(start, end)) {
+    return result(error_code::SUCCESS, size);
+  }
+  return result(error_code::SUCCESS,
+                (input - start) - (vgetq_lane_u8(prev_lead, 15) != 0));
 }
 /* end file src\arm64\arm_validate_utf16.cpp */
 #endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
@@ -16136,6 +16394,7 @@ const char32_t *arm_validate_utf32le(const char32_t *input, size_t size) {
   return input;
 }
 
+#if SIMDUTF_FEATURE_UTF32
 const result arm_validate_utf32le_with_errors(const char32_t *input,
                                               size_t size) {
   const char32_t *start = input;
@@ -16170,6 +16429,7 @@ const result arm_validate_utf32le_with_errors(const char32_t *input,
 
   return result(error_code::SUCCESS, input - start);
 }
+#endif // SIMDUTF_FEATURE_UTF32
 /* end file src\arm64\arm_validate_utf32le.cpp */
 #endif // SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -16241,8 +16501,8 @@ arm_convert_latin1_to_utf8(const char *latin1_input, size_t len,
   uint8_t *utf8_output = reinterpret_cast<uint8_t *>(utf8_out);
   const char *end = latin1_input + len;
   const uint16x8_t v_c080 = vmovq_n_u16((uint16_t)0xc080);
-  // We always write 16 bytes, of which more than the first 8 bytes
-  // are valid. A safety margin of 8 is more than sufficient.
+  // We always write 16 bytes, of which at least the first 8 bytes
+  // are valid.
   while (end - latin1_input >= 16 + 8) {
     uint8x16_t in8 = vld1q_u8(reinterpret_cast<const uint8_t *>(latin1_input));
     if (vmaxvq_u8(in8) <= 0x7F) { // ASCII fast path!!!!
@@ -16306,74 +16566,27 @@ arm_convert_latin1_to_utf8(const char *latin1_input, size_t len,
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\arm64\arm_convert_utf8_to_latin1.cpp */
-// Convert up to 16 bytes from utf8 to utf16 using a mask indicating the
-// end of the code points. Only the least significant 12 bits of the mask
-// are accessed.
-// It returns how many bytes were consumed (up to 16, usually 12).
-size_t convert_masked_utf8_to_latin1(const char *input,
-                                     uint64_t utf8_end_of_code_point_mask,
-                                     char *&latin1_output) {
-  // we use an approach where we try to process up to 12 input bytes.
-  // Why 12 input bytes and not 16? Because we are concerned with the size of
-  // the lookup tables. Also 12 is nicely divisible by two and three.
-  //
-  uint8x16_t in = vld1q_u8(reinterpret_cast<const uint8_t *>(input));
-  const uint16_t input_utf8_end_of_code_point_mask =
-      utf8_end_of_code_point_mask & 0xfff;
-  //
-  // Optimization note: our main path below is load-latency dependent. Thus it
-  // is maybe beneficial to have fast paths that depend on branch prediction but
-  // have less latency. This results in more instructions but, potentially, also
-  // higher speeds.
+// depends on "tables/utf8_to_latin1_tables.h"
 
-  // We first try a few fast paths.
-  // The obvious first test is ASCII, which actually consumes the full 16.
-  if (utf8_end_of_code_point_mask == 0xfff) {
-    // We process in chunks of 12 bytes
-    vst1q_u8(reinterpret_cast<uint8_t *>(latin1_output), in);
-    latin1_output += 12; // We wrote 12 18-bit characters.
-    return 12;           // We consumed 12 bytes.
-  }
-  /// We do not have a fast path available, or the fast path is unimportant, so
-  /// we fallback.
-  const uint8_t idx = simdutf::tables::utf8_to_utf16::utf8bigindex
-      [input_utf8_end_of_code_point_mask][0];
-
-  const uint8_t consumed = simdutf::tables::utf8_to_utf16::utf8bigindex
-      [input_utf8_end_of_code_point_mask][1];
-  // this indicates an invalid input:
-  if (idx >= 64) {
-    return consumed;
-  }
-  // Here we should have (idx < 64), if not, there is a bug in the validation or
-  // elsewhere. SIX (6) input code-code units this is a relatively easy scenario
-  // we process SIX (6) input code-code units. The max length in bytes of six
-  // code code units spanning between 1 and 2 bytes each is 12 bytes. Converts 6
-  // 1-2 byte UTF-8 characters to 6 UTF-16 characters. This is a relatively easy
-  // scenario we process SIX (6) input code-code units. The max length in bytes
-  // of six code code units spanning between 1 and 2 bytes each is 12 bytes.
-  uint8x16_t sh = vld1q_u8(reinterpret_cast<const uint8_t *>(
-      simdutf::tables::utf8_to_utf16::shufutf8[idx]));
-  // Shuffle
-  // 1 byte: 00000000 0bbbbbbb
-  // 2 byte: 110aaaaa 10bbbbbb
-  uint16x8_t perm = vreinterpretq_u16_u8(vqtbl1q_u8(in, sh));
-  // Mask
-  // 1 byte: 00000000 0bbbbbbb
-  // 2 byte: 00000000 00bbbbbb
-  uint16x8_t ascii = vandq_u16(perm, vmovq_n_u16(0x7f)); // 6 or 7 bits
-  // 1 byte: 00000000 00000000
-  // 2 byte: 000aaaaa 00000000
-  uint16x8_t highbyte = vandq_u16(perm, vmovq_n_u16(0x1f00)); // 5 bits
-  // Combine with a shift right accumulate
-  // 1 byte: 00000000 0bbbbbbb
-  // 2 byte: 00000aaa aabbbbbb
-  uint16x8_t composed = vsraq_n_u16(ascii, highbyte, 2);
-  // writing 8 bytes even though we only care about the first 6 bytes.
-  uint8x8_t latin1_packed = vmovn_u16(composed);
-  vst1_u8(reinterpret_cast<uint8_t *>(latin1_output), latin1_packed);
-  latin1_output += 6; // We wrote 6 bytes.
-  return consumed;
+simdutf_really_inline size_t convert_1_2_byte_utf8_to_latin1_16(
+    const char *input, uint16_t leading_mask, char *latin1_output) {
+  const uint8x16_t in = vld1q_u8(reinterpret_cast<const uint8_t *>(input));
+  const uint8x16_t next =
+      vld1q_u8(reinterpret_cast<const uint8_t *>(input + 1));
+  const uint8x16_t combined = vsliq_n_u8(next, in, 6);
+  const uint8x16_t value =
+      vbslq_u8(vcgeq_u8(in, vdupq_n_u8(0xc0)), combined, in);
+  const uint8_t lo = uint8_t(leading_mask);
+  const uint8_t hi = uint8_t(leading_mask >> 8);
+  const uint8x16_t shuffle = vreinterpretq_u8_u64(vcombine_u64(
+      vcreate_u64(tables::utf8_to_latin1::pack_8[lo]),
+      vcreate_u64(tables::utf8_to_latin1::pack_8[hi] + 0x0808080808080808)));
+  const uint8x16_t packed = vqtbl1q_u8(value, shuffle);
+  const size_t lo_count = count_ones(lo);
+  vst1_u8(reinterpret_cast<uint8_t *>(latin1_output), vget_low_u8(packed));
+  vst1_u8(reinterpret_cast<uint8_t *>(latin1_output + lo_count),
+          vget_high_u8(packed));
+  return lo_count + count_ones(hi);
 }
 /* end file src\arm64\arm_convert_utf8_to_latin1.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
@@ -16693,6 +16906,52 @@ size_t convert_masked_utf8_to_utf16(const char *input,
   }
 }
 /* end file src\arm64\arm_convert_utf8_to_utf16.cpp */
+/* begin file src\arm64\arm_utf16_length_from_utf8.cpp */
+simdutf_really_inline size_t arm64_utf16_length_from_utf8(const char *in,
+                                                          size_t size) {
+  const int8x16_t continuation_limit = vdupq_n_s8(-64);
+  const uint8x16_t four_byte_limit = vdupq_n_u8(0xf0);
+  size_t pos = 0;
+  int64_t count = 0;
+  while (pos + 64 <= size) {
+    int16x8_t acc = vdupq_n_s16(0);
+    size_t blocks = (size - pos) / 64;
+    if (blocks > 1024) {
+      blocks = 1024;
+    }
+    const size_t end = pos + blocks * 64;
+    for (; pos < end; pos += 64) {
+      const int8x16_t in0 =
+          vld1q_s8(reinterpret_cast<const int8_t *>(in + pos));
+      const int8x16_t in1 =
+          vld1q_s8(reinterpret_cast<const int8_t *>(in + pos + 16));
+      const int8x16_t in2 =
+          vld1q_s8(reinterpret_cast<const int8_t *>(in + pos + 32));
+      const int8x16_t in3 =
+          vld1q_s8(reinterpret_cast<const int8_t *>(in + pos + 48));
+      int8x16_t net = vreinterpretq_s8_u8(vcltq_s8(in0, continuation_limit));
+      net =
+          vaddq_s8(net, vreinterpretq_s8_u8(vcltq_s8(in1, continuation_limit)));
+      net =
+          vaddq_s8(net, vreinterpretq_s8_u8(vcltq_s8(in2, continuation_limit)));
+      net =
+          vaddq_s8(net, vreinterpretq_s8_u8(vcltq_s8(in3, continuation_limit)));
+      net = vsubq_s8(net, vreinterpretq_s8_u8(vcgeq_u8(vreinterpretq_u8_s8(in0),
+                                                       four_byte_limit)));
+      net = vsubq_s8(net, vreinterpretq_s8_u8(vcgeq_u8(vreinterpretq_u8_s8(in1),
+                                                       four_byte_limit)));
+      net = vsubq_s8(net, vreinterpretq_s8_u8(vcgeq_u8(vreinterpretq_u8_s8(in2),
+                                                       four_byte_limit)));
+      net = vsubq_s8(net, vreinterpretq_s8_u8(vcgeq_u8(vreinterpretq_u8_s8(in3),
+                                                       four_byte_limit)));
+      acc = vpadalq_s8(acc, net);
+    }
+    count += vaddlvq_s16(acc);
+  }
+  return size_t(int64_t(pos) + count) +
+         scalar::utf8::utf16_length_from_utf8(in + pos, size - pos);
+}
+/* end file src\arm64\arm_utf16_length_from_utf8.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 /* begin file src\arm64\arm_convert_utf8_to_utf32.cpp */
@@ -16718,7 +16977,7 @@ size_t convert_masked_utf8_to_utf32(const char *input,
   // higher speeds.
   //
   // We first try a few fast paths.
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process in chunks of 12 bytes.
     // use fast implementation in src/simdutf/arm64/simd.h
     // Ideally the compiler can keep the tables in registers.
@@ -17765,17 +18024,6 @@ arm64_utf8_length_from_utf16_bytemask(const char16_t *in, size_t size) {
     /////////
   }
   count += pos;
-  // If we end with a high surrogate, it might be unpaired or not, we
-  // don't know. It counts as a pair suggarate for now.
-
-  if (scalar::utf16::is_high_surrogate<big_endian>(in[pos - 1])) {
-    if (pos == size) {
-      count += 2;
-    } else if (scalar::utf16::is_low_surrogate<big_endian>(in[pos])) {
-      pos += 1;
-      count += 2;
-    }
-  }
   return count + scalar::utf16::utf8_length_from_utf16<big_endian>(in + pos,
                                                                    size - pos);
 }
@@ -17818,69 +18066,61 @@ arm64_utf8_length_from_utf16_with_replacement(const char16_t *in, size_t size) {
     any_surrogates = true;
   }
   size_t pos = 0;
-  // We will go through the input at least once.
-  for (; size - pos >= N + 1; pos += N) {
-    auto base_input = vld2q_u8(reinterpret_cast<const uint8_t *>(in + pos));
-    size_t idx = 1; // we use the second lane of the deinterleaved load
-    if constexpr (!match_system(big_endian)) {
-      idx = 0;
-    }
-    size_t idx_lsb = idx ^ 1;
-    auto is_surrogate = vcleq_u8(
-        vsubq_u8(base_input.val[idx], vdupq_n_u8(0xd8)), vdupq_n_u8(7));
-    // We count on the fact that most inputs do not have surrogates.
-    if (any_lane_set(vreinterpretq_u16_u8(is_surrogate)) ||
-        scalar::utf16::is_low_surrogate<big_endian>(in[pos + N])) {
-      any_surrogates = true;
-      // there is at least one surrogate in the block
-      // We use this to check that surrogates are paired correctly.
-      // It is the input shifted by one code unit (two bytes).
-      // We use it to detect *low* surrogates.
-      auto one_unit_offset_input =
-          vld2q_u8(reinterpret_cast<const uint8_t *>(in + pos + 1));
-      //
-
-      auto lb_masked = vandq_u8(base_input.val[idx], vdupq_n_u8(0xfc));
-      auto block_masked =
-          vandq_u8(one_unit_offset_input.val[idx], vdupq_n_u8(0xfc));
-      auto lb_is_high = vceqq_u8(lb_masked, vdupq_n_u8(0xd8));
-      auto block_is_low = vceqq_u8(block_masked, vdupq_n_u8(0xdc));
-
-      // illseq will mark every low surrogate in the offset block.
-      // that is not preceded by a high surrogate
-      //
-      // It will also mark every high surrogate in the main block
-      // that is not followed by a low surrogate
-      //
-      // This means that it will miss undetectable errors, like a high surrogate
-      // at the last index of the main block. And similarly a low surrogate
-      // at the index prior to the main block that was not preceded by a high
-      // surrogate.
-      //
-      // The interpretation of the values is that they start with the end value
-      // of the prior block, and end just before the end of the main block
-      // (minus one).
-      auto illseq = veorq_u8(lb_is_high, block_is_low);
-      number_of_unpaired_surrogates += vaddlvq_u8(vandq_u8(illseq, one));
-    }
-    auto c0 =
-        vminq_u8(vorrq_u8(vandq_u8(base_input.val[idx_lsb], vdupq_n_u8(0x80)),
-                          base_input.val[idx]),
-                 one);
-    auto c1 = vminq_u8(vandq_u8(base_input.val[idx], vdupq_n_u8(0xf8)), one);
-
-    auto v_count = vaddq_u8(c1, c0);
-    v_count = vaddq_u8(v_count, is_surrogate);
-    count += vaddlvq_u8(v_count); // sum the counts in the vector
-    /////////
-    // The vaddlvq_u8 instruction could be slow on some hardware. We could
-    // consider various alternatives if that is an issue such as accumulating
-    // into a vector of uint16_t or uint8_t and summing only at the end or
-    // periodically. However, on fast chipsets, like Apple Silicon, it is
-    // likely fast enough, or even faster than alternatives.
-    /////////
+  size_t idx = 1;
+  if constexpr (!match_system(big_endian)) {
+    idx = 0;
   }
-
+  const size_t idx_lsb = idx ^ 1;
+  while (size - pos >= N + 1) {
+    uint16x8_t acc = vdupq_n_u16(0);
+    size_t blocks = (size - pos - 1) / N;
+    if (blocks > 8192) {
+      blocks = 8192;
+    }
+    for (const size_t end = pos + blocks * N; pos < end; pos += N) {
+      const auto base_input =
+          vld2q_u8(reinterpret_cast<const uint8_t *>(in + pos));
+      const uint8x16_t high = base_input.val[idx];
+      const uint8x16_t is_surrogate =
+          vcleq_u8(vsubq_u8(high, vdupq_n_u8(0xd8)), vdupq_n_u8(7));
+      const bool next_is_low_surrogate =
+          scalar::utf16::is_low_surrogate<big_endian>(in[pos + N]);
+      uint8x16_t unpaired = vdupq_n_u8(0);
+      if (vmaxvq_u8(is_surrogate) != 0 || next_is_low_surrogate) {
+        any_surrogates = true;
+        const uint8x16_t high_masked = vandq_u8(high, vdupq_n_u8(0xfc));
+        const uint8x16_t is_high = vceqq_u8(high_masked, vdupq_n_u8(0xd8));
+        const uint8x16_t is_low = vceqq_u8(high_masked, vdupq_n_u8(0xdc));
+        const uint8x16_t next_is_low =
+            vextq_u8(is_low, vdupq_n_u8(next_is_low_surrogate ? 0xff : 0), 1);
+        // illseq will mark every low surrogate in the offset block.
+        // that is not preceded by a high surrogate
+        //
+        // It will also mark every high surrogate in the main block
+        // that is not followed by a low surrogate
+        //
+        // This means that it will miss undetectable errors, like a high
+        // surrogate at the last index of the main block. And similarly a low
+        // surrogate at the index prior to the main block that was not preceded
+        // by a high surrogate.
+        //
+        // The interpretation of the values is that they start with the end
+        // value of the prior block, and end just before the end of the main
+        // block (minus one).
+        const uint8x16_t illseq = veorq_u8(is_high, next_is_low);
+        unpaired = vandq_u8(illseq, one);
+      }
+      const uint8x16_t c0 = vminq_u8(
+          vorrq_u8(vandq_u8(base_input.val[idx_lsb], vdupq_n_u8(0x80)), high),
+          one);
+      const uint8x16_t c1 = vminq_u8(vandq_u8(high, vdupq_n_u8(0xf8)), one);
+      uint8x16_t v_count = vaddq_u8(c1, c0);
+      v_count = vaddq_u8(v_count, is_surrogate);
+      v_count = vaddq_u8(v_count, unpaired);
+      acc = vpadalq_u8(acc, v_count);
+    }
+    count += vaddlvq_u16(acc);
+  }
   //!!!!!!!!!!!!!!!
   // Here, we have processed up to pos - 1 (inclusive) code units. Except for
   // the case where the value at pos is a low surrogate not preceded by a high
@@ -18156,6 +18396,41 @@ size_t encode_base64_impl(char *dst, const char *src, size_t srclen,
     }
     i += 24;
   }
+
+  if (i + 12 <= srclen) {
+    // Load exactly 12 bytes, then deinterleave them like vld3_u8 would:
+    // only the first four lanes of each vector matter.
+    uint32_t last4;
+    std::memcpy(&last4, src + i + 8, sizeof(last4));
+    const uint8x16_t raw = vcombine_u8(vld1_u8((const uint8_t *)src + i),
+                                       vreinterpret_u8_u32(vdup_n_u32(last4)));
+    const uint8x8_t in0 = vqtbl1_u8(raw, vcreate_u8(0x0906030009060300));
+    const uint8x8_t in1 = vqtbl1_u8(raw, vcreate_u8(0x0a0704010a070401));
+    const uint8x8_t in2 = vqtbl1_u8(raw, vcreate_u8(0x0b0805020b080502));
+    const uint8x8_t v3f_d = vdup_n_u8(0x3f);
+    uint8x8x4_t result;
+    result.val[0] = vshr_n_u8(in0, 2);
+    result.val[1] = vand_u8(vsli_n_u8(vshr_n_u8(in1, 4), in0, 4), v3f_d);
+    result.val[2] = vand_u8(vsli_n_u8(vshr_n_u8(in2, 6), in1, 2), v3f_d);
+    result.val[3] = vand_u8(in2, v3f_d);
+    result.val[0] = vqtbl4_u8(table, result.val[0]);
+    result.val[1] = vqtbl4_u8(table, result.val[1]);
+    result.val[2] = vqtbl4_u8(table, result.val[2]);
+    result.val[3] = vqtbl4_u8(table, result.val[3]);
+    const uint8x8_t Z0 = vzip1_u8(result.val[0], result.val[1]);
+    const uint8x8_t Z1 = vzip1_u8(result.val[2], result.val[3]);
+    const uint16x4x2_t Z2 =
+        vzip_u16(vreinterpret_u16_u8(Z0), vreinterpret_u16_u8(Z1));
+    const uint8x16_t encoded = vcombine_u8(vreinterpret_u8_u16(Z2.val[0]),
+                                           vreinterpret_u8_u16(Z2.val[1]));
+    if (insert_line_feeds) {
+      out += write_output_with_line_feeds(out, encoded, line_length, offset);
+    } else {
+      vst1q_u8(out, encoded);
+      out += 16;
+    }
+    i += 12;
+  }
   out += scalar::base64::tail_encode_base64_impl<insert_line_feeds>(
       (char *)out, src + i, srclen - i, options, line_length, offset);
   return size_t((char *)out - dst);
@@ -18221,7 +18496,7 @@ uint64_t to_base64_mask(block64 *b, bool *error) {
   if (default_or_url) {
     lut_lo =
         simdutf_make_uint8x16_t(0xa9, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8,
-                                0xf8, 0xf9, 0xf1, 0xa2, 0xa1, 0xa5, 0xa0, 0xa6);
+                                0xf8, 0xf9, 0xf1, 0xa2, 0xa1, 0xa5, 0xa0, 0xb6);
   } else if (base64_url) {
     lut_lo =
         simdutf_make_uint8x16_t(0xa9, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8,
@@ -18234,7 +18509,7 @@ uint64_t to_base64_mask(block64 *b, bool *error) {
 #else
   if (default_or_url) {
     lut_lo = uint8x16_t{0xa9, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8,
-                        0xf8, 0xf9, 0xf1, 0xa2, 0xa1, 0xa5, 0xa0, 0xa6};
+                        0xf8, 0xf9, 0xf1, 0xa2, 0xa1, 0xa5, 0xa0, 0xb6};
   } else if (base64_url) {
     lut_lo = uint8x16_t{0xa9, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8,
                         0xf8, 0xf9, 0xf1, 0xa0, 0xa1, 0xa5, 0xa0, 0xa2};
@@ -18252,10 +18527,10 @@ uint64_t to_base64_mask(block64 *b, bool *error) {
   if (default_or_url) {
     lut_hi =
         simdutf_make_uint8x16_t(0x0, 0x1, 0x0, 0x0, 0x1, 0x6, 0x8, 0x8, 0x10,
-                                0x20, 0x20, 0x12, 0x40, 0x80, 0x80, 0x40);
+                                0x20, 0x20, 0x10, 0x40, 0x80, 0x80, 0x40);
   } else if (base64_url) {
     lut_hi =
-        simdutf_make_uint8x16_t(0x0, 0x1, 0x0, 0x0, 0x1, 0x6, 0x8, 0x8, 0x10,
+        simdutf_make_uint8x16_t(0x0, 0x1, 0x0, 0x0, 0x1, 0x4, 0x8, 0x8, 0x10,
                                 0x20, 0x20, 0x12, 0x40, 0x80, 0x80, 0x40);
   } else {
     lut_hi =
@@ -18265,7 +18540,7 @@ uint64_t to_base64_mask(block64 *b, bool *error) {
 #else
   if (default_or_url) {
     lut_hi = uint8x16_t{0x0,  0x1,  0x0,  0x0,  0x1,  0x6,  0x8,  0x8,
-                        0x10, 0x20, 0x20, 0x12, 0x40, 0x80, 0x80, 0x40};
+                        0x10, 0x20, 0x20, 0x10, 0x40, 0x80, 0x80, 0x40};
   } else if (base64_url) {
     lut_hi = uint8x16_t{0x0,  0x1,  0x0,  0x0,  0x1,  0x4,  0x8,  0x8,
                         0x10, 0x20, 0x20, 0x12, 0x40, 0x80, 0x80, 0x40};
@@ -18411,6 +18686,31 @@ void load_block(block64 *b, const char *src) {
   b->chunks[3] = vld1q_u8(reinterpret_cast<const uint8_t *>(src) + 48);
 }
 
+alignas(64) static const uint8_t line_gap_masks[128] = {
+    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+    0,    0,    0,    0,    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+
+simdutf_really_inline const uint8_t *gap_mask(const base64_lines::step &s) {
+  return line_gap_masks + 64 - s.gap;
+}
+
+void load_block(block64 *b, const char *src, size_t eol, const uint8_t *mask) {
+  const uint8_t *in = reinterpret_cast<const uint8_t *>(src);
+  for (size_t i = 0; i < 4; i++) {
+    b->chunks[i] = vbslq_u8(vld1q_u8(mask + 16 * i),
+                            vld1q_u8(in + 16 * i + eol), vld1q_u8(in + 16 * i));
+  }
+}
+
 // The caller of this function is responsible to ensure that there are 32 bytes
 // available from reading at data. It returns a 16-byte value, narrowing with
 // saturation the 16-bit words.
@@ -18429,9 +18729,55 @@ void load_block(block64 *b, const char16_t *src) {
   b->chunks[3] = load_satured(reinterpret_cast<const uint16_t *>(src) + 48);
 }
 
+uint64_t equal_sign_mask(const block64 &b) {
+  const uint8x16_t equal = vdupq_n_u8('=');
+  uint8x16_t test0 = vceqq_u8(b.chunks[0], equal);
+  uint8x16_t test1 = vceqq_u8(b.chunks[1], equal);
+  uint8x16_t test2 = vceqq_u8(b.chunks[2], equal);
+  uint8x16_t test3 = vceqq_u8(b.chunks[3], equal);
+  if (vmaxvq_u8(vorrq_u8(vorrq_u8(test0, test1), vorrq_u8(test2, test3))) ==
+      0) {
+    return 0;
+  }
+#ifdef SIMDUTF_REGULAR_VISUAL_STUDIO
+  const uint8x16_t bit_mask =
+      simdutf_make_uint8x16_t(0x01, 0x02, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80,
+                              0x01, 0x02, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80);
+#else
+  const uint8x16_t bit_mask = {0x01, 0x02, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80,
+                               0x01, 0x02, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80};
+#endif
+  uint8x16_t sum0 =
+      vpaddq_u8(vandq_u8(test0, bit_mask), vandq_u8(test1, bit_mask));
+  uint8x16_t sum1 =
+      vpaddq_u8(vandq_u8(test2, bit_mask), vandq_u8(test3, bit_mask));
+  sum0 = vpaddq_u8(sum0, sum1);
+  sum0 = vpaddq_u8(sum0, sum0);
+  return vgetq_lane_u64(vreinterpretq_u64_u8(sum0), 0);
+}
+
 // decode 64 bytes and output 48 bytes
 void base64_decode_block(char *out, const char *src) {
   uint8x16x4_t str = vld4q_u8((uint8_t *)src);
+  uint8x16x3_t outvec;
+  outvec.val[0] = vsliq_n_u8(vshrq_n_u8(str.val[1], 4), str.val[0], 2);
+  outvec.val[1] = vsliq_n_u8(vshrq_n_u8(str.val[2], 2), str.val[1], 4);
+  outvec.val[2] = vsliq_n_u8(str.val[3], str.val[2], 6);
+  vst3q_u8((uint8_t *)out, outvec);
+}
+
+// decode a block of 64 sextets, already in registers, and output 48 bytes
+simdutf_really_inline void base64_decode_block(char *out, const block64 &b) {
+  // De-interleave as vld4q_u8 would: str.val[k] holds the bytes at 4i + k.
+  const uint8x16_t even0 = vuzp1q_u8(b.chunks[0], b.chunks[1]);
+  const uint8x16_t odd0 = vuzp2q_u8(b.chunks[0], b.chunks[1]);
+  const uint8x16_t even1 = vuzp1q_u8(b.chunks[2], b.chunks[3]);
+  const uint8x16_t odd1 = vuzp2q_u8(b.chunks[2], b.chunks[3]);
+  uint8x16x4_t str;
+  str.val[0] = vuzp1q_u8(even0, even1);
+  str.val[1] = vuzp1q_u8(odd0, odd1);
+  str.val[2] = vuzp2q_u8(even0, even1);
+  str.val[3] = vuzp2q_u8(odd0, odd1);
   uint8x16x3_t outvec;
   outvec.val[0] = vsliq_n_u8(vshrq_n_u8(str.val[1], 4), str.val[0], 2);
   outvec.val[1] = vsliq_n_u8(vshrq_n_u8(str.val[2], 2), str.val[1], 4);
@@ -18514,6 +18860,72 @@ static size_t compress_block_single(block64 *b, uint64_t mask, char *output) {
 
 template <typename T> bool is_power_of_two(T x) { return (x & (x - 1)) == 0; }
 
+template <bool base64_url, bool default_or_url>
+simdutf_really_inline void decode_fixed_lines_impl(char *&dst, const char *&src,
+                                                   const char *srcend,
+                                                   size_t consumed) {
+  base64_lines::plan plan;
+  // Lines up to 256 characters: with longer lines, line breaks are rare
+  // enough that the general decoder is faster on Apple M4.
+  if (!base64_lines::make_plan(src, size_t(srcend - src), plan, 256, consumed,
+                               256)) {
+    return;
+  }
+  src += plan.skip;
+  size_t i = plan.start;
+  while (base64_lines::has_room(src, srcend)) {
+    const base64_lines::step &s = plan.steps[i];
+    block64 b;
+    load_block(&b, src, plan.eol, gap_mask(s));
+    bool error = false;
+    const uint64_t m = to_base64_mask<base64_url, default_or_url>(&b, &error);
+    if (m != 0 || base64_lines::check_eol(src, s) != 0) {
+      break;
+    }
+    // Decode in registers: staging the block in a stack buffer made the
+    // speed depend on the relative alignment of the input and the output.
+    base64_decode_block(dst, b);
+    dst += 48;
+    src += s.advance;
+    i = i + 1 == plan.cycle ? 0 : i + 1;
+  }
+}
+
+// consumed: characters before src, decoded as plain base64 (no line break).
+template <bool base64_url, bool default_or_url>
+static inline base64_lines::progress
+decode_fixed_lines(char *dst, const char *src, const char *srcend,
+                   size_t consumed) {
+  char *out = dst;
+  const char *in = src;
+  decode_fixed_lines_impl<base64_url, default_or_url>(out, in, srcend,
+                                                      consumed);
+  return {size_t(in - src), size_t(out - dst)};
+}
+
+template <bool base64_url, bool default_or_url>
+static inline base64_lines::progress
+decode_fixed_lines(char *, const char16_t *, const char16_t *, size_t) {
+  return {0, 0};
+}
+
+// Whether the first line could be 64 to 127 characters long, as with PEM (64)
+// and MIME (76): a line break among characters 64 to 127. Shorter lines do
+// not take the fast path. The caller ensures 128 readable bytes.
+static simdutf_really_inline bool early_line_break(const char *src) {
+  const uint8_t *in = reinterpret_cast<const uint8_t *>(src) + 64;
+  const uint8x16_t nl = vdupq_n_u8('\n');
+  const uint8x16_t any = vorrq_u8(
+      vorrq_u8(vceqq_u8(vld1q_u8(in), nl), vceqq_u8(vld1q_u8(in + 16), nl)),
+      vorrq_u8(vceqq_u8(vld1q_u8(in + 32), nl),
+               vceqq_u8(vld1q_u8(in + 48), nl)));
+  return vmaxvq_u8(any) != 0;
+}
+
+static simdutf_really_inline bool early_line_break(const char16_t *) {
+  return false;
+}
+
 template <bool base64_url, bool ignore_garbage, bool default_or_url,
           typename char_type>
 full_result
@@ -18524,7 +18936,10 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t equalsigns = ri.equalsigns;
   srclen = ri.srclen;
@@ -18537,16 +18952,28 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
   }
   const char_type *const srcinit = src;
   const char *const dstinit = dst;
-  const char_type *const srcend = src + srclen;
+  const char_type *srcend = src + srclen;
 
   constexpr size_t block_size = 10;
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
-  if (srclen >= 64) {
-    const char_type *const srcend64 = src + srclen - 64;
+  // Fixed-length lines (see base64_lines.h): short lines are found here,
+  // longer ones when the first line break reaches the loop below. Clean
+  // inputs never search for a line break past their first 128 characters.
+  bool try_lines = size_t(srcend - src) >= 256;
+  if (try_lines && early_line_break(src)) {
+    try_lines = false;
+    const base64_lines::progress p =
+        decode_fixed_lines<base64_url, default_or_url>(dst, src, srcend, 0);
+    src += p.read;
+    dst += p.written;
+  }
+  if (size_t(srcend - src) >= 64) {
+    const char_type *const srcend64 = srcend - 64;
     while (src <= srcend64) {
       block64 b;
       load_block(&b, src);
+      const block64 raw = b;
       src += 64;
       bool error = false;
       uint64_t badcharmask =
@@ -18564,8 +18991,46 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
           return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                   size_t(dst - dstinit)};
         }
+        // With long fixed-length lines, this is the first line break. Every
+        // block before it was clean and is still whole in the buffer.
+        if (try_lines) {
+          try_lines = false;
+          for (const char *pending = buffer; pending < bufferptr;
+               pending += 64) {
+            base64_decode_block(dst, pending);
+            dst += 48;
+          }
+          bufferptr = buffer;
+          const char_type *block = src - 64;
+          const base64_lines::progress p =
+              decode_fixed_lines<base64_url, default_or_url>(
+                  dst, block, srcend, size_t(block - srcinit));
+          if (p.read != 0) {
+            src = block + p.read;
+            dst += p.written;
+            continue;
+          }
+        }
       }
 
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals = equal_sign_mask(raw);
+        if (equals != 0) {
+          const size_t offset = trailing_zeroes(equals);
+          equallocation = size_t(src - 64 - srcinit) + offset;
+          equalsigns = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += compress_block(
+              &b, badcharmask | (~uint64_t(0) << offset), bufferptr);
+          break;
+        }
+      }
       if (badcharmask != 0) {
         // optimization opportunity: check for simple masks like those made of
         // continuous 1s followed by continuous 0s. And masks containing a
@@ -18592,6 +19057,22 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
       }
     }
   }
+  if (ignore_garbage && equalsigns == 0) {
+    const char_type *equal = src;
+    while (equal < srcend && *equal != '=') {
+      equal++;
+    }
+    if (equal < srcend) {
+      equallocation = size_t(equal - srcinit);
+      equalsigns = 1;
+      srclen = equallocation;
+      full_input_length = equallocation + 1;
+      if (srclen == 0) {
+        return {SUCCESS, full_input_length, 0};
+      }
+      srcend = equal;
+    }
+  }
   char *buffer_start = buffer;
   // Optimization note: if this is almost full, then it is worth our
   // time, otherwise, we should just decode directly.
@@ -18605,7 +19086,7 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
       }
-      bufferptr += (val <= 63);
+      bufferptr += (val <= 63 && scalar::base64::is_eight_byte(*src));
       src++;
     }
   }
@@ -18624,7 +19105,7 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
 #if !SIMDUTF_IS_BIG_ENDIAN
       triple = scalar::u32_swap_bytes(triple);
 #endif
-      std::memcpy(dst, &triple, 4);
+      std::memcpy(dst, &triple, 3);
 
       dst += 3;
       buffer_start += 4;
@@ -18652,7 +19133,8 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
           src--;
         }
       } else {
-        while (to_base64[uint8_t(*(src - 1))] >= 64) {
+        while (!scalar::base64::is_eight_byte(*(src - 1)) ||
+               to_base64[uint8_t(*(src - 1))] >= 64) {
           src--;
         }
       }
@@ -18695,7 +19177,7 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 /* end file src\arm64\arm_base64.cpp */
 /* begin file src\arm64\arm_find.cpp */
@@ -20009,6 +20491,16 @@ struct utf8_checker {
     }
   }
 
+  // Checks a block that may overlap bytes already checked, given the register
+  // of input just before it. Each byte is checked against the same preceding
+  // bytes as before, so the overlapping bytes give the same result.
+  simdutf_really_inline void
+  check_overlapping_input(const simd8x64<uint8_t> &input,
+                          const simd8<uint8_t> prev_input) {
+    this->prev_input_block = prev_input;
+    this->check_next_input(input);
+  }
+
   // do not forget to call check_eof!
   simdutf_really_inline bool errors() const {
     return this->error.any_bits_set_anywhere();
@@ -20096,6 +20588,42 @@ namespace arm64 {
 namespace {
 namespace utf8_validation {
 
+// Checks the bytes from idx on, after the last full block. When the bytes
+// before the window (the last 64 bytes of the input) fill a register, the
+// window is checked in place: the bytes that the last full block already
+// checked are checked again with the same preceding bytes, so they give the
+// same result. An ASCII tail cannot start or finish a multibyte character, so
+// it only needs check_eof(), which reports a character that the last full
+// block left incomplete. Shorter inputs copy the tail to the stack.
+template <class checker>
+simdutf_really_inline void check_remainder(checker &c, const uint8_t *input,
+                                           size_t length, size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  constexpr size_t width = sizeof(simd::simd8<uint8_t>);
+  static_assert(block == 8 * sizeof(uint64_t), "one mask bit per byte");
+  if (length >= block + width) {
+    // The window starts at or before idx: buf_block_reader leaves 1 to 64
+    // bytes, so 0 <= idx - start < 64.
+    const size_t start = length - block;
+    const simd::simd8x64<uint8_t> in(input + start);
+    // Bit i is set if byte start + i is not ASCII, so the bytes from idx on
+    // are the top length - idx bits. is_ascii() goes first because GCC, up
+    // to at least GCC 17, builds gteq_unsigned(0x80) from min and compare
+    // instead of one movemask, which costs ASCII tails about 0.5 ns.
+    if (!in.is_ascii() && (in.gteq_unsigned(0x80) >> (idx - start)) != 0) {
+      c.check_overlapping_input(in,
+                                simd::simd8<uint8_t>(input + start - width));
+    }
+  } else if (idx != length) {
+    // Only an empty input leaves no bytes. Its pointer may be null, and
+    // memcpy from a null pointer is undefined.
+    uint8_t buffer[block]{};
+    std::memcpy(buffer, input + idx, length - idx);
+    c.check_next_input(simd::simd8x64<uint8_t>(buffer));
+  }
+  c.check_eof();
+}
+
 /**
  * Validates that the string is actual UTF-8.
  */
@@ -20103,17 +20631,19 @@ template <class checker>
 bool generic_validate_utf8(const uint8_t *input, size_t length) {
   checker c{};
   buf_block_reader<64> reader(input, length);
+  size_t next_check = 1024;
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
-    c.check_next_input(in);
+    if (!c.check_next_input(in) &&
+        simdutf_unlikely(reader.block_index() >= next_check)) {
+      if (c.errors()) {
+        return false;
+      }
+      next_check = reader.block_index() + 1024;
+    }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   return !c.errors();
 }
 
@@ -20122,6 +20652,7 @@ bool generic_validate_utf8(const char *input, size_t length) {
       reinterpret_cast<const uint8_t *>(input), length);
 }
 
+#if SIMDUTF_FEATURE_UTF8
 /**
  * Validates that the string is actual UTF-8 and stops on errors.
  */
@@ -20137,6 +20668,7 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
       if (count != 0) {
         count--;
       } // Sometimes the error is only detected in the next chunk
+      SIMDUTF_VZEROUPPER();
       result res = scalar::utf8::rewind_and_validate_with_errors(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -20146,16 +20678,12 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
     reader.advance();
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   if (c.errors()) {
     if (count != 0) {
       count--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -20185,6 +20713,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
     simd::simd8x64<uint8_t> in(reader.full_block());
     block_counts last_counts = c.check_next_input_with_counts(in);
     if (c.errors()) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -20204,6 +20733,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   reader.advance();
   c.check_eof();
   if (c.errors()) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -20218,11 +20748,12 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   }
 }
 
-simdutf_really_inline utf8_result
+simdutf_unused simdutf_really_inline utf8_result
 generic_validate_utf8_with_counts(const char *input, size_t length) {
   return generic_validate_utf8_with_counts<utf8_segmenter>(
       reinterpret_cast<const uint8_t *>(input), length);
 }
+#endif // SIMDUTF_FEATURE_UTF8
 
 } // namespace utf8_validation
 } // unnamed namespace
@@ -20361,12 +20892,58 @@ namespace arm64 {
 namespace {
 namespace ascii_validation {
 
+template <typename T> simdutf_really_inline T load_bytes_as(const uint8_t *p) {
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
+// Returns true if the n bytes at p are all ASCII, reading only those bytes.
+// The validators use it on the last, partial block instead of copying that
+// block to the stack, which would stall the vector load of the copy.
+simdutf_really_inline bool tail_is_ascii(const uint8_t *p, size_t n) {
+  uint64_t acc = 0;
+  if (n >= 16) {
+    for (size_t i = 0; i + 16 < n; i += 16) {
+      acc |=
+          load_bytes_as<uint64_t>(p + i) | load_bytes_as<uint64_t>(p + i + 8);
+    }
+    acc |= load_bytes_as<uint64_t>(p + n - 16) |
+           load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 8) {
+    acc = load_bytes_as<uint64_t>(p) | load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 4) {
+    acc = load_bytes_as<uint32_t>(p) | load_bytes_as<uint32_t>(p + n - 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      acc |= p[i];
+    }
+  }
+  return (acc & 0x8080808080808080) == 0;
+}
+
+// Like tail_is_ascii(buf + idx, len - idx), for the remainder that
+// buf_block_reader leaves at idx (1 to 64 bytes, unless len is 0). The caller
+// must already know that the bytes before idx are ASCII. Inputs of at least
+// one block are checked with one load of their last block instead, which
+// overlaps bytes that were already checked: a non-ASCII byte there can only be
+// at or after idx.
+simdutf_really_inline bool remainder_is_ascii(const uint8_t *buf, size_t len,
+                                              size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  if (len >= block) {
+    return simd::simd8x64<uint8_t>(buf + len - block).is_ascii();
+  }
+  return tail_is_ascii(buf + idx, len - idx);
+}
+
 result generic_validate_ascii_with_errors(const char *input, size_t length) {
   buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
   size_t count{0};
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
     if (!in.is_ascii()) {
+      SIMDUTF_VZEROUPPER();
       result res = scalar::ascii::validate_with_errors(
           reinterpret_cast<const char *>(input + count), length - count);
       return result(res.error, count + res.count);
@@ -20375,16 +20952,14 @@ result generic_validate_ascii_with_errors(const char *input, size_t length) {
 
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  if (!in.is_ascii()) {
-    result res = scalar::ascii::validate_with_errors(
-        reinterpret_cast<const char *>(input + count), length - count);
-    return result(res.error, count + res.count);
-  } else {
+  if (remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                         reader.block_index())) {
     return result(error_code::SUCCESS, length);
   }
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::ascii::validate_with_errors(
+      reinterpret_cast<const char *>(input + count), length - count);
+  return result(res.error, count + res.count);
 }
 
 bool generic_validate_ascii(const char *input, size_t length) {
@@ -20396,10 +20971,8 @@ bool generic_validate_ascii(const char *input, size_t length) {
     }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  return in.is_ascii();
+  return remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                            reader.block_index());
 }
 
 } // namespace ascii_validation
@@ -20539,8 +21112,46 @@ struct validating_transcoder {
   }
 
   template <endianness endian>
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char16_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf16<endian>(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf16<endian>(output + (pos - start) -
+                                       (pos - (size - 64)));
+    return size - start;
+  }
+
+  template <endianness endian>
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert<endian>(in, size, utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -20554,7 +21165,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -20563,6 +21174,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf16<endian>(utf16_output);
         utf16_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -20581,7 +21195,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -20615,20 +21229,29 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany = scalar::utf8_to_utf16::convert<endian>(
-          in + pos, size - pos, utf16_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf16_output += howmany;
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return utf16_output - start;
     }
-    return utf16_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany = scalar::utf8_to_utf16::convert<endian>(
+        in + pos, size - pos, utf16_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf16_output + howmany - start;
   }
 
   template <endianness endian>
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert_with_errors<endian>(in, size,
+                                                                utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -20642,7 +21265,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -20673,6 +21296,7 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res =
               scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
                   pos, in + pos, size - pos, utf16_output);
@@ -20707,30 +21331,25 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf16_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
+        pos, in + pos, size - pos, utf16_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf16_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf16_output += res.count;
     return result(error_code::SUCCESS, utf16_output - start);
   }
 
@@ -20809,6 +21428,13 @@ simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
       // 80% efficiency (in the worst case). In practice we expect an
       // 85% to 90% efficiency.
     }
+  }
+  const size_t ascii = validating_transcoder::convert_ascii_tail<endian>(
+      input, pos, size, utf16_output);
+  pos += ascii;
+  utf16_output += ascii;
+  if (pos == size) {
+    return utf16_output - start;
   }
   utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
       input + pos, size - pos, utf16_output);
@@ -20989,22 +21615,58 @@ struct validating_transcoder {
     this->error |= check_multibyte_lengths(input, prev_input, sc);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char32_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf32(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf32(output + (pos - start) - (pos - (size - 64)));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 words when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
-    // back from the end counting 16 leading bytes, to give us a good margin.
+    // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
     size_t margin = size;
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -21013,6 +21675,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf32(utf32_output);
         utf32_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -21031,7 +21696,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // we have an error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -21065,25 +21730,32 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf32_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return utf32_output - start;
     }
-    return utf32_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf32_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert_with_errors(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -21091,7 +21763,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -21119,6 +21791,7 @@ struct validating_transcoder {
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
         if (errors() || (utf8_continuation_mask & 1)) {
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, utf32_output);
           res.count += pos;
@@ -21152,22 +21825,24 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf32_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, utf32_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf32_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf32_output += res.count;
     return result(error_code::SUCCESS, utf32_output - start);
   }
 
@@ -21214,6 +21889,13 @@ simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
         utf8_end_of_code_point_mask >>= consumed;
       }
     }
+  }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(input, pos, size, utf32_output);
+  pos += ascii;
+  utf32_output += ascii;
+  if (pos == size) {
+    return utf32_output - start;
   }
   utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
                                                        utf32_output);
@@ -21313,7 +21995,8 @@ namespace utf8 {
 
 using namespace simd;
 
-simdutf_really_inline size_t count_code_points(const char *in, size_t size) {
+simdutf_unused simdutf_really_inline size_t count_code_points(const char *in,
+                                                              size_t size) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= size; pos += 64) {
@@ -21377,8 +22060,8 @@ count_code_points_bytemask(const char *in, size_t size) {
 }
 #endif // SIMDUTF_SIMD_HAS_BYTEMASK
 
-simdutf_really_inline size_t utf16_length_from_utf8(const char *in,
-                                                    size_t size) {
+simdutf_unused simdutf_really_inline size_t
+utf16_length_from_utf8(const char *in, size_t size) {
   size_t pos = 0;
   size_t count = 0;
   // This algorithm could no doubt be improved!
@@ -21408,6 +22091,24 @@ namespace arm64 {
 namespace {
 namespace utf8_to_latin1 {
 using namespace simd;
+
+simdutf_really_inline size_t convert_1_2_byte_utf8_block_to_latin1(
+    const char *in, uint64_t utf8_leading_mask, char *&latin1_output) {
+  size_t consumed = 64;
+  if (uint8_t(in[63]) >= 0xc0) {
+    utf8_leading_mask &= ~(uint64_t(1) << 63);
+    consumed = 63;
+  }
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in, uint16_t(utf8_leading_mask), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 16, uint16_t(utf8_leading_mask >> 16), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 32, uint16_t(utf8_leading_mask >> 32), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 48, uint16_t(utf8_leading_mask >> 48), latin1_output);
+  return consumed;
+}
 
 simdutf_really_inline simd8<uint8_t>
 check_special_cases(const simd8<uint8_t> input, const simd8<uint8_t> prev1) {
@@ -21516,14 +22217,51 @@ struct validating_transcoder {
     this->error |= check_special_cases(input, prev1);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store(reinterpret_cast<int8_t *>(output + (pos - start)));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store(reinterpret_cast<int8_t *>(output + (pos - start) -
+                                           (pos - (size - 64))));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert(in, size, latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 16 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -21532,8 +22270,8 @@ struct validating_transcoder {
       leading_byte += (int8_t(in[margin - 1]) >
                        -65); // twos complement of -65 is 1011 1111 ...
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
-    // leading byte.
+    // If the input is long enough, then we have that margin is the sixteenth
+    // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
       simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
@@ -21541,6 +22279,9 @@ struct validating_transcoder {
         input.store((int8_t *)latin1_output);
         latin1_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -21561,59 +22302,43 @@ struct validating_transcoder {
         uint64_t utf8_continuation_mask =
             input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                                // this case, we also have ASCII to account for.
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      latin1_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return latin1_output - start;
     }
-    return latin1_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return latin1_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert_with_errors(in, size,
+                                                         latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -21621,7 +22346,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -21651,62 +22376,35 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, latin1_output);
           res.count += pos;
           return res;
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, latin1_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, latin1_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        latin1_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    latin1_output += res.count;
     return result(error_code::SUCCESS, latin1_output - start);
   }
 
@@ -21731,19 +22429,18 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
                                            char *latin1_output) {
   size_t pos = 0;
   char *start{latin1_output};
-  // In the worst case, we have the haswell kernel which can cause an overflow
-  // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the last
-  // 16 bytes, and if the data is valid, then it is entirely safe because 16
-  // UTF-8 bytes generate much more than 8 bytes. However, you cannot generally
-  // assume that you have valid UTF-8 input, so we are going to go back from the
-  // end counting 8 leading bytes, to give us a good margin.
+  // The kernel can write up to 8 bytes past its output
+  // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the last
+  // 16 bytes, then it is entirely safe because 16 valid UTF-8 bytes generate
+  // at least 4 bytes. We go back from the end counting 8 leading bytes, which
+  // gives us a good margin.
   size_t leading_byte = 0;
   size_t margin = size;
   for (; margin > 0 && leading_byte < 8; margin--) {
     leading_byte += (int8_t(in[margin - 1]) >
                      -65); // twos complement of -65 is 1011 1111 ...
   }
-  // If the input is long enough, then we have that margin-1 is the eight last
+  // If the input is long enough, then we have that margin is the eighth last
   // leading byte.
   const size_t safety_margin = size - margin + 1; // to avoid overruns!
   while (pos + 64 + safety_margin <= size) {
@@ -21758,34 +22455,14 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
       uint64_t utf8_continuation_mask =
           input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                              // this case, we also have ASCII to account for.
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        size_t consumed = convert_masked_utf8_to_latin1(
-            in + pos, utf8_end_of_code_point_mask, latin1_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
+      pos += convert_1_2_byte_utf8_block_to_latin1(
+          in + pos, ~utf8_continuation_mask, latin1_output);
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(in, pos, size, latin1_output);
+  pos += ascii;
+  latin1_output += ascii;
   if (pos < size) {
     size_t howmany = scalar::utf8_to_latin1::convert_valid(in + pos, size - pos,
                                                            latin1_output);
@@ -21808,8 +22485,9 @@ namespace arm64 {
 namespace {
 namespace base64_lengths {
 
-simdutf_warn_unused size_t binary_length_from_base64(const char *input,
-                                                     size_t length) {
+// westmere has its own version of this overload.
+simdutf_unused simdutf_warn_unused size_t
+binary_length_from_base64(const char *input, size_t length) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= length; pos += 64) {
@@ -21872,6 +22550,327 @@ simdutf_warn_unused size_t binary_length_from_base64(const char16_t *input,
 /* end file src\generic\base64lengths.h */
 #endif // SIMDUTF_FEATURE_BASE64
 
+#if SIMDUTF_FEATURE_DETECT_ENCODING
+  #if !SIMDUTF_IS_BIG_ENDIAN
+/* begin file src\arm64\arm_detect_encodings.cpp */
+namespace simdutf {
+namespace arm64 {
+namespace {
+namespace encoding_detection {
+
+// Checks UTF-16LE in 64-byte blocks (32 code units).
+struct utf16le_checker {
+  uint8x16_t error = vdupq_n_u8(0);
+  // Lane 15 is set if the last code unit of the previous block was a high
+  // surrogate (0xD800..0xDBFF). The other lanes are not used.
+  uint8x16_t prev_high = vdupq_n_u8(0);
+
+  // If 'overlapping' is true, the first code unit of the block has already
+  // been checked together with the code unit before it.
+  template <bool overlapping = false>
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    // The odd bytes are the high bytes of the code units.
+    const uint8x16_t hi0 = vuzp2q_u8(in.chunks[0], in.chunks[1]);
+    const uint8x16_t hi1 = vuzp2q_u8(in.chunks[2], in.chunks[3]);
+    const uint8x16_t v_fc = vdupq_n_u8(0xfc);
+    const uint8x16_t m0 = vandq_u8(hi0, v_fc);
+    const uint8x16_t m1 = vandq_u8(hi1, v_fc);
+    const uint8x16_t high0 = vceqq_u8(m0, vdupq_n_u8(0xd8));
+    const uint8x16_t high1 = vceqq_u8(m1, vdupq_n_u8(0xd8));
+    const uint8x16_t low0 = vceqq_u8(m0, vdupq_n_u8(0xdc));
+    const uint8x16_t low1 = vceqq_u8(m1, vdupq_n_u8(0xdc));
+    // A code unit is a low surrogate if and only if the code unit before it is
+    // a high surrogate. When overlapping, we pretend that the code unit before
+    // the block is a high surrogate exactly when the first one is a low
+    // surrogate, so that the first code unit is not checked again.
+    const uint8x16_t carry = overlapping ? vdupq_laneq_u8(low0, 0) : prev_high;
+    error = vorrq_u8(error, veorq_u8(low0, vextq_u8(carry, high0, 15)));
+    error = vorrq_u8(error, veorq_u8(low1, vextq_u8(high0, high1, 15)));
+    prev_high = high1;
+  }
+
+  // For a block without any byte >= 0x80, hence without surrogates: the only
+  // possible error is a high surrogate at the end of the previous block.
+  simdutf_really_inline void check_ascii() {
+    error = vorrq_u8(error, vextq_u8(prev_high, vdupq_n_u8(0), 15));
+    prev_high = vdupq_n_u8(0);
+  }
+
+  simdutf_really_inline bool errors() const {
+    return any_lane_set(vreinterpretq_u16_u8(error));
+  }
+
+  // The input must not end with a high surrogate.
+  simdutf_really_inline bool errors_at_eof() const {
+    return errors() || vgetq_lane_u8(prev_high, 15) != 0;
+  }
+};
+
+// Checks UTF-32LE: every value must be at most 0x10FFFF and outside
+// 0xD800..0xDFFF. Adding 0xFFFF2000 maps the surrogates to the 2048 largest
+// 32-bit values, so we only track two maxima.
+struct utf32le_checker {
+  uint32x4_t currentmax = vdupq_n_u32(0);
+  uint32x4_t currentoffsetmax = vdupq_n_u32(0);
+
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const uint32x4_t offset = vdupq_n_u32(0xffff2000);
+    const uint32x4_t w0 = vreinterpretq_u32_u8(in.chunks[0]);
+    const uint32x4_t w1 = vreinterpretq_u32_u8(in.chunks[1]);
+    const uint32x4_t w2 = vreinterpretq_u32_u8(in.chunks[2]);
+    const uint32x4_t w3 = vreinterpretq_u32_u8(in.chunks[3]);
+    // Reduce the block first so that the loop-carried dependency is a single
+    // vmaxq_u32 per 64 bytes.
+    currentmax =
+        vmaxq_u32(currentmax, vmaxq_u32(vmaxq_u32(w0, w1), vmaxq_u32(w2, w3)));
+    currentoffsetmax = vmaxq_u32(
+        currentoffsetmax,
+        vmaxq_u32(vmaxq_u32(vaddq_u32(w0, offset), vaddq_u32(w1, offset)),
+                  vmaxq_u32(vaddq_u32(w2, offset), vaddq_u32(w3, offset))));
+  }
+
+  simdutf_really_inline bool errors() const {
+    const uint32x4_t too_large = vcgtq_u32(currentmax, vdupq_n_u32(0x10ffff));
+    const uint32x4_t surrogate =
+        vcgtq_u32(currentoffsetmax, vdupq_n_u32(0xfffff7ff));
+    return any_lane_set(vreinterpretq_u16_u32(vorrq_u32(too_large, surrogate)));
+  }
+};
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace arm64
+} // namespace simdutf
+/* end file src\arm64\arm_detect_encodings.cpp */
+/* begin file src\generic\detect_encodings.h */
+namespace simdutf {
+namespace arm64 {
+namespace {
+namespace encoding_detection {
+
+struct checkers {
+  utf8_checker utf8{};
+  utf16le_checker utf16{};
+  utf32le_checker utf32{};
+
+  template <bool check_utf8, bool check_utf16, bool check_utf32>
+  simdutf_really_inline void check_block(const simd::simd8x64<uint8_t> &in) {
+    if constexpr (check_utf8) {
+      const bool ascii = utf8.check_next_input(in);
+      if constexpr (check_utf16) {
+        if (ascii) {
+          utf16.check_ascii();
+        } else {
+          utf16.check(in);
+        }
+      }
+    } else if constexpr (check_utf16) {
+      utf16.check(in);
+    }
+    if constexpr (check_utf32) {
+      utf32.check(in);
+    }
+  }
+
+  // Returns the subset of 'active' whose checks have not failed so far.
+  simdutf_really_inline int still_valid(int active) const {
+    if ((active & encoding_type::UTF8) && utf8.errors()) {
+      active &= ~encoding_type::UTF8;
+    }
+    if ((active & encoding_type::UTF16_LE) && utf16.errors()) {
+      active &= ~encoding_type::UTF16_LE;
+    }
+    if ((active & encoding_type::UTF32_LE) && utf32.errors()) {
+      active &= ~encoding_type::UTF32_LE;
+    }
+    return active;
+  }
+};
+
+// Copies 1 to 63 bytes with overlapping fixed-size copies, which compilers
+// inline, instead of a call to memcpy.
+simdutf_really_inline void copy_short(uint8_t *dst, const uint8_t *src,
+                                      size_t n) {
+  if (n >= 32) {
+    std::memcpy(dst, src, 32);
+    std::memcpy(dst + n - 32, src + n - 32, 32);
+  } else if (n >= 16) {
+    std::memcpy(dst, src, 16);
+    std::memcpy(dst + n - 16, src + n - 16, 16);
+  } else if (n >= 8) {
+    std::memcpy(dst, src, 8);
+    std::memcpy(dst + n - 8, src + n - 8, 8);
+  } else if (n >= 4) {
+    std::memcpy(dst, src, 4);
+    std::memcpy(dst + n - 4, src + n - 4, 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      dst[i] = src[i];
+    }
+  }
+}
+
+// How often check_blocks looks for encodings that have failed.
+constexpr size_t stride = 16 * 64;
+
+// Checks the full 64-byte blocks starting before 'end', from 'idx' on, for the
+// encodings in 'active' (the template parameters may include more). Every
+// 1024 bytes and at the end, it removes from 'active' the encodings that have
+// failed, and returns if there are any, so that the caller stops checking
+// them. Returns the index of the first block that was not checked.
+template <bool check_utf8, bool check_utf16, bool check_utf32>
+size_t check_blocks(checkers &c, const uint8_t *input, size_t idx, size_t end,
+                    int &active) {
+  while (true) {
+    const size_t stop = (end - idx > stride) ? idx + stride : end;
+    for (; idx < stop; idx += 64) {
+      const simd::simd8x64<uint8_t> in(input + idx);
+      c.check_block<check_utf8, check_utf16, check_utf32>(in);
+    }
+    const int valid = c.still_valid(active);
+    if (idx >= end || valid != active) {
+      active = valid;
+      return idx;
+    }
+  }
+}
+
+int detect_encodings(const char *input, size_t length) {
+  if (length % 2 == 1 && length < 1024) {
+    // Only UTF-8 is possible, and the input is too short for stopping early
+    // to pay off.
+    return utf8_validation::generic_validate_utf8(input, length)
+               ? encoding_type::UTF8
+               : 0;
+  }
+  // We check UTF-8, UTF-16LE and UTF-32LE in a single pass over the input.
+  // An encoding that has failed is no longer checked, and we stop as soon as
+  // all of them have failed.
+  int active = encoding_type::UTF8;
+  if (length % 2 == 0) {
+    active |= encoding_type::UTF16_LE;
+  }
+  if (length % 4 == 0) {
+    active |= encoding_type::UTF32_LE;
+  }
+  constexpr int utf8 = encoding_type::UTF8;
+  constexpr int utf16 = encoding_type::UTF16_LE;
+  constexpr int utf32 = encoding_type::UTF32_LE;
+
+  checkers c{};
+  const uint8_t *buf = reinterpret_cast<const uint8_t *>(input);
+  // Like buf_block_reader, we leave 1 to 64 bytes for the final block, unless
+  // the input is empty.
+  const size_t end = length < 64 ? 0 : length - 64;
+  size_t idx = 0;
+  while (idx < end) {
+    switch (active) {
+    case utf8 | utf16 | utf32:
+    // Valid UTF-8 that is also valid UTF-32LE is always valid UTF-16LE: a
+    // high byte 0xD8..0xDF in a UTF-16 code unit would be a UTF-8 lead byte
+    // followed by a continuation byte, and the UTF-32 value would then exceed
+    // 0x10FFFF. So we do not specialize for UTF-8 and UTF-32 without UTF-16.
+    case utf8 | utf32:
+      idx = check_blocks<true, true, true>(c, buf, idx, end, active);
+      break;
+    case utf8 | utf16:
+      idx = check_blocks<true, true, false>(c, buf, idx, end, active);
+      break;
+    case utf8:
+      if (idx != 0) {
+        // Only UTF-8 is left, without an error so far, and validate_utf8 is
+        // faster than our loop. The bytes before idx are valid UTF-8 except
+        // that they may end with an incomplete character (or a byte that
+        // cannot start one): validate_utf8 starts with that character.
+        const size_t start = scalar::utf8::trim_partial_utf8(input, idx);
+        return utf8_validation::generic_validate_utf8(input + start,
+                                                      length - start)
+                   ? utf8
+                   : 0;
+      }
+      // Odd length: we check the first 1024 bytes here, so that we stop early
+      // if the input is not UTF-8.
+      idx = check_blocks<true, false, false>(c, buf, idx,
+                                             detail::min(end, stride), active);
+      break;
+    case utf16 | utf32:
+      idx = check_blocks<false, true, true>(c, buf, idx, end, active);
+      break;
+    case utf16:
+      idx = check_blocks<false, true, false>(c, buf, idx, end, active);
+      break;
+    case utf32:
+      idx = check_blocks<false, false, true>(c, buf, idx, end, active);
+      break;
+    default:
+      // All three encodings have failed.
+      return 0;
+    }
+  }
+
+  // The last 1 to 64 bytes.
+  if (length < 64) {
+    // Short input: copy it to a block padded with zeros. A zero byte is valid
+    // in all three encodings, and a high surrogate followed by the padding is
+    // caught.
+    if (length != 0) {
+      uint8_t block[64]{};
+      copy_short(block, buf, length);
+      const simd::simd8x64<uint8_t> in(block);
+      c.check_block<true, true, true>(in);
+    }
+    c.utf8.check_eof();
+  } else {
+    // The last 64 bytes. They start at an even index if UTF-16LE is still
+    // active, and at a multiple of four if UTF-32LE is.
+    const size_t start = length - 64;
+    const simd::simd8x64<uint8_t> in(buf + start);
+    if (idx == start) {
+      // They form a full block that has not been checked.
+      if (active & utf8) {
+        c.utf8.check_next_input(in);
+        c.utf8.check_eof();
+      }
+      if (active & utf16) {
+        c.utf16.check(in);
+      }
+    } else {
+      // They overlap the bytes already checked.
+      if (active & utf8) {
+        // Same as validate_utf8, it also calls check_eof().
+        utf8_validation::check_remainder(c.utf8, buf, length, idx);
+      }
+      if (active & utf16) {
+        c.utf16.check<true>(in);
+      }
+    }
+    if (active & utf32) {
+      // Checking values again does not change the result.
+      c.utf32.check(in);
+    }
+  }
+
+  int out = 0;
+  if ((active & utf8) && !c.utf8.errors()) {
+    out |= utf8;
+  }
+  if ((active & utf16) && !c.utf16.errors_at_eof()) {
+    out |= utf16;
+  }
+  if ((active & utf32) && !c.utf32.errors()) {
+    out |= utf32;
+  }
+  return out;
+}
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace arm64
+} // namespace simdutf
+/* end file src\generic\detect_encodings.h */
+  #endif // !SIMDUTF_IS_BIG_ENDIAN
+#endif   // SIMDUTF_FEATURE_DETECT_ENCODING
+
 //
 // Implementation-specific overrides
 //
@@ -21879,6 +22878,7 @@ namespace simdutf {
 namespace arm64 {
 
 #if SIMDUTF_FEATURE_DETECT_ENCODING
+
 simdutf_warn_unused int
 implementation::detect_encodings(const char *input,
                                  size_t length) const noexcept {
@@ -21887,7 +22887,9 @@ implementation::detect_encodings(const char *input,
   if (bom_encoding != encoding_type::unspecified) {
     return bom_encoding;
   }
-  // todo: reimplement as a one-pass algorithm.
+  #if SIMDUTF_IS_BIG_ENDIAN
+  // The one-pass code below reads UTF-32 values as little-endian, whereas
+  // validate_utf32 uses the native byte order.
   int out = 0;
   if (validate_utf8(input, length)) {
     out |= encoding_type::UTF8;
@@ -21904,6 +22906,9 @@ implementation::detect_encodings(const char *input,
     }
   }
   return out;
+  #else
+  return encoding_detection::detect_encodings(input, length);
+  #endif // SIMDUTF_IS_BIG_ENDIAN
 }
 #endif // SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -22829,7 +23834,7 @@ simdutf_warn_unused size_t implementation::utf32_length_from_utf16be(
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 simdutf_warn_unused size_t implementation::utf16_length_from_utf8(
     const char *input, size_t length) const noexcept {
-  return utf8::utf16_length_from_utf8(input, length);
+  return arm64_utf16_length_from_utf8(input, length);
 }
 simdutf_warn_unused result
 implementation::utf8_length_from_utf16le_with_replacement(
@@ -23735,7 +24740,141 @@ SIMDUTF_TARGET_ICELAKE
 SIMDUTF_DISABLE_GCC_WARNING(-Wmaybe-uninitialized)
 // clang-format on
 #endif // end of workaround
+
+// GCC (since GCC 10, with -fipa-ra) may omit vzeroupper before calling the
+// scalar routines, which are compiled for the baseline target and use legacy
+// SSE instructions. Calling them with dirty upper YMM/ZMM state is very slow
+// on some Intel processors, so we clear the upper state explicitly.
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() _mm256_zeroupper()
 /* end file src\simdutf\icelake\begin.h */
+#if SIMDUTF_FEATURE_BASE64
+/* begin file src\generic\base64_lines.h */
+/**
+ * Fast path for base64 split into lines of a fixed length (MIME, PEM).
+ *
+ * Inspired by ffbase64 by Peter Fors, a decoder specialized for MIME base64
+ * with 76-character CRLF lines: https://github.com/vtlmks/ffbase64
+ */
+namespace simdutf {
+namespace icelake {
+namespace {
+namespace base64_lines {
+
+struct step {
+  uint64_t blend;
+  uint16_t expect;
+  uint16_t mask;
+  uint8_t gap;
+  uint8_t advance;
+  uint8_t check;
+};
+
+constexpr size_t max_cycle = 128;
+constexpr size_t max_group = 4;
+
+struct progress {
+  size_t read;
+  size_t written;
+};
+
+struct plan {
+  size_t cycle;
+  size_t eol;
+  size_t skip;  // line-ending characters at src, before the first block
+  size_t start; // step of the first block
+  step steps[max_cycle + max_group - 1];
+};
+
+simdutf_really_inline uint16_t check_eol(const char *src, const step &s) {
+  uint16_t word;
+  std::memcpy(&word, src + s.check, sizeof(word));
+  return uint16_t((word ^ s.expect) & s.mask);
+}
+
+simdutf_really_inline bool has_room(const char *src, const char *srcend,
+                                    size_t offset = 0) {
+  return size_t(srcend - src) >= offset + 68;
+}
+
+// Plans for lines of 64 to max_line characters (max_line <= 1022).
+//
+// The first line starts `consumed` characters before src. The caller has
+// already decoded those characters as plain base64 blocks, so they hold no
+// line break; consumed is a multiple of 64. The plan resumes at step
+// consumed / 64 of the cycle, or, if the first line ends exactly at src,
+// after its line ending (skip), at the start of the cycle.
+static inline bool make_plan(const char *src, size_t len, plan &p,
+                             size_t min_len, size_t consumed = 0,
+                             size_t max_line = 1022) {
+  if (len < min_len || consumed > max_line) {
+    return false;
+  }
+  const size_t limit = max_line + 2 - consumed;
+  const void *newline = std::memchr(src, '\n', len < limit ? len : limit);
+  if (newline == nullptr) {
+    return false;
+  }
+  const size_t r = size_t(static_cast<const char *>(newline) - src);
+  const size_t eol = (r > 0 && src[r - 1] == '\r') ? 2 : 1;
+  const size_t line = consumed + r + 1 - eol;
+  if (line < 64 || line > max_line || line < consumed) {
+    return false;
+  }
+  size_t g = line, h = 64;
+  while (h != 0) {
+    const size_t t = g % h;
+    g = h;
+    h = t;
+  }
+  const size_t cycle = line / g;
+  if (cycle > max_cycle) {
+    return false;
+  }
+  p.cycle = cycle;
+  p.eol = eol;
+  // When line == consumed, the first line ends at src: skip its line ending
+  // and start a new cycle (consumed / 64 == cycle).
+  p.skip = line == consumed ? eol : 0;
+  p.start = line == consumed ? 0 : consumed / 64;
+  const uint8_t eol_bytes[2] = {uint8_t(eol == 2 ? '\r' : '\n'), uint8_t('\n')};
+  const uint8_t full_bytes[2] = {0xff, uint8_t(eol == 2 ? 0xff : 0)};
+  uint16_t expect;
+  uint16_t full;
+  std::memcpy(&expect, eol_bytes, sizeof(expect));
+  std::memcpy(&full, full_bytes, sizeof(full));
+  size_t to_gap = line;
+  for (size_t i = 0; i < cycle; i++) {
+    step &s = p.steps[i];
+    s.expect = expect;
+    if (to_gap <= 64) {
+      s.gap = uint8_t(to_gap);
+      s.blend = to_gap == 64 ? 0 : ~uint64_t(0) << to_gap;
+      s.advance = uint8_t(64 + eol);
+      s.check = uint8_t(to_gap);
+      s.mask = full;
+      to_gap = line - (64 - to_gap);
+    } else {
+      s.gap = 64;
+      s.blend = 0;
+      s.advance = 64;
+      s.check = 0;
+      s.mask = 0;
+      to_gap -= 64;
+    }
+  }
+  for (size_t i = cycle; i < cycle + max_group - 1; i++) {
+    p.steps[i] = p.steps[i % cycle];
+  }
+  return true;
+}
+
+} // namespace base64_lines
+} // unnamed namespace
+} // namespace icelake
+} // namespace simdutf
+/* end file src\generic\base64_lines.h */
+#endif // SIMDUTF_FEATURE_BASE64
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
   // transcoding from UTF-16 to UTF-8 (self-wrapping generic header; must be
   // included at namespace scope zero, unlike icelake's own .inl.cpp files which
@@ -23779,6 +24918,134 @@ simdutf_really_inline size_t convert_with_replacement_via(
 } // namespace simdutf
 /* end file src\generic\utf16_to_utf8\utf16_to_utf8_with_replacement.h */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
+/* begin file src\generic\aligned_split.h */
+namespace simdutf {
+namespace icelake {
+namespace {
+namespace aligned_split {
+constexpr size_t min_bytes = 65536;
+
+template <typename T>
+simdutf_really_inline size_t head(const T *p, size_t len) {
+  if (len * sizeof(T) < min_bytes) {
+    return 0;
+  }
+  const size_t misalignment = reinterpret_cast<uintptr_t>(p) % 64;
+  if (misalignment == 0 || misalignment % sizeof(T) != 0) {
+    return 0;
+  }
+  return (64 - misalignment) / sizeof(T);
+}
+
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+template <typename T>
+simdutf_really_inline size_t utf8_head(const T *p, size_t len) {
+  size_t h = head(p, len);
+  if (h != 0) {
+    for (int i = 0; i < 3 && h < len && (uint8_t(p[h]) & 0xC0) == 0x80; i++) {
+      h++;
+    }
+  }
+  return h;
+}
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+
+#if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
+template <endianness big_endian>
+simdutf_really_inline size_t utf16_head(const char16_t *p, size_t len) {
+  size_t h = head(p, len);
+  if (h != 0 && h < len &&
+      scalar::utf16::is_high_surrogate<big_endian>(p[h - 1]) &&
+      scalar::utf16::is_low_surrogate<big_endian>(p[h])) {
+    h++;
+  }
+  return h;
+}
+#endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
+
+template <auto F, typename... Args>
+simdutf_never_inline auto out_of_line(Args... args) noexcept {
+  return F(args...);
+}
+
+template <auto F, typename T>
+simdutf_really_inline size_t sum(const T *p, size_t len, size_t h) {
+  const size_t first = h == 0 ? 0 : out_of_line<F>(p, h);
+  return first + F(p + h, len - h);
+}
+
+template <auto F, typename T>
+simdutf_really_inline bool all(const T *p, size_t len, size_t h) {
+  if (h != 0 && !out_of_line<F>(p, h)) {
+    return false;
+  }
+  return F(p + h, len - h);
+}
+
+template <auto F, typename T>
+simdutf_really_inline result first_error(const T *p, size_t len, size_t h) {
+  if (h != 0) {
+    const result first = out_of_line<F>(p, h);
+    if (first.error != error_code::SUCCESS) {
+      return first;
+    }
+  }
+  result r = F(p + h, len - h);
+  r.count += h;
+  return r;
+}
+
+#if SIMDUTF_FEATURE_UTF8
+template <auto F>
+simdutf_really_inline utf8_result with_counts(const char *p, size_t len,
+                                              size_t h) {
+  utf8_result first;
+  if (h != 0) {
+    first = out_of_line<F>(p, h);
+    if (first.error != error_code::SUCCESS) {
+      return first;
+    }
+  }
+  utf8_result r = F(p + h, len - h);
+  r.input_count += h;
+  r.continuation_count += first.continuation_count;
+  r.four_byte_count += first.four_byte_count;
+  return r;
+}
+#endif // SIMDUTF_FEATURE_UTF8
+
+#if SIMDUTF_FEATURE_UTF16
+template <auto F>
+simdutf_really_inline result count_with_flag(const char16_t *p, size_t len,
+                                             size_t h) {
+  result first;
+  if (h != 0) {
+    first = out_of_line<F>(p, h);
+  }
+  result r = F(p + h, len - h);
+  r.count += first.count;
+  if (first.error != error_code::SUCCESS) {
+    r.error = first.error;
+  }
+  return r;
+}
+
+template <auto F>
+simdutf_really_inline void transform(const char16_t *in, size_t len,
+                                     char16_t *out, size_t h) {
+  if (h != 0) {
+    out_of_line<F>(in, h, out);
+  }
+  F(in + h, len - h, out + h);
+}
+#endif // SIMDUTF_FEATURE_UTF16
+
+} // namespace aligned_split
+} // unnamed namespace
+} // namespace icelake
+} // namespace simdutf
+/* end file src\generic\aligned_split.h */
+
 namespace simdutf {
 namespace icelake {
 namespace {
@@ -23965,11 +25232,13 @@ template <unsigned idx> constexpr __m512i broadcast_epi128(__m512i v) {
   return shuffle_epi128<idx, idx, idx, idx>(v);
 }
 
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 simdutf_really_inline __m512i broadcast_128bit_lane(__m128i lane) {
   const __m512i tmp = _mm512_castsi128_si512(lane);
 
   return broadcast_epi128<0>(tmp);
 }
+#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 /* end file src\icelake\icelake_common.inl.cpp */
 #if SIMDUTF_FEATURE_UTF8
 /* begin file src\icelake\icelake_utf8_common.inl.cpp */
@@ -24588,6 +25857,7 @@ simdutf_really_inline size_t utf32_to_utf16(const __m512i byteflip,
   return count + static_cast<unsigned int>(count_ones(sp_mask));
 }
 
+#if SIMDUTF_FEATURE_UTF32
 /*
     expanded_utf8_to_utf32 converts expanded UTF-8 characters (`utf8`)
     stored at separate 32-bit lanes.
@@ -24732,6 +26002,7 @@ simdutf_really_inline __m512i expand_utf8_to_utf32(__m512i input) {
       _mm512_ternarylogic_epi32(char_class, v_0000_000f, v_8080_8000, 0xea);
   return expanded_utf8_to_utf32(char_class, input);
 }
+#endif // SIMDUTF_FEATURE_UTF32
 
 simdutf_really_inline size_t utf8_count_continuations(__m512i input) {
   __m512i mask_c0c0_c0c0 = _mm512_set1_epi32(0xc0c0c0c0);
@@ -24868,8 +26139,7 @@ struct avx512_utf8_checker {
 /* end file src\icelake\icelake_utf8_validation.inl.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
-#if SIMDUTF_FEATURE_UTF8 &&                                                    \
-    (SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_LATIN1)
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 /* begin file src\icelake\icelake_from_valid_utf8.inl.cpp */
 // file included directly
 
@@ -25276,8 +26546,7 @@ validating_utf8_to_fixed_length_with_constant_checks(const char *str,
   return {ptr, output, true};
 }
 /* end file src\icelake\icelake_from_utf8.inl.cpp */
-#endif // SIMDUTF_FEATURE_UTF8 && (SIMDUTF_FEATURE_UTF16 ||
-       // SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_LATIN1)
+#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF16
 /* begin file src\icelake\icelake_utf16fix.cpp */
@@ -25990,6 +27259,7 @@ simdutf::result fast_avx512_convert_utf8_to_utf16_with_errors(const char *in,
         return {simdutf::TOO_LONG, pos};
       }
     }
+    SIMDUTF_VZEROUPPER();
     // rewind_and_convert_with_errors will seek a potential error from in
     // onward, with the ability to go back up to in - init_in bytes, and read
     // final_in - in bytes forward.
@@ -26011,10 +27281,7 @@ simdutf_really_inline size_t icelake_utf8_length_from_utf16(const char16_t *in,
   using vector_u16 = simd16<uint16_t>;
   constexpr size_t N = vector_u16::ELEMENTS; // 32 on AVX-512
   if (N + 1 > size) {
-    result scalar_result =
-        scalar::utf16::utf8_length_from_utf16_with_replacement<big_endian>(
-            in, size);
-    return scalar_result.count;
+    return scalar::utf16::utf8_length_from_utf16<big_endian>(in, size);
   } // special case for short inputs
   size_t pos = 0;
 
@@ -26280,12 +27547,136 @@ simdutf_really_inline result icelake_utf8_length_from_utf16_with_replacement(
 /* begin file src\icelake\icelake_convert_utf16_to_utf32.inl.cpp */
 // file included directly
 
+template <endianness big_endian>
+simdutf_never_inline size_t
+convert_utf16_to_utf32_masked(const char16_t *buf, const char16_t *end,
+                              char32_t *utf32_output, __mmask32 carry) {
+  char32_t *const start = utf32_output;
+  const __m512i v_fc00 = _mm512_set1_epi16((uint16_t)0xfc00);
+  const __m512i v_d800 = _mm512_set1_epi16((uint16_t)0xd800);
+  const __m512i v_dc00 = _mm512_set1_epi16((uint16_t)0xdc00);
+  const __m512i byteflip = _mm512_setr_epi64(
+      0x0607040502030001, 0x0e0f0c0d0a0b0809, 0x0607040502030001,
+      0x0e0f0c0d0a0b0809, 0x0607040502030001, 0x0e0f0c0d0a0b0809,
+      0x0607040502030001, 0x0e0f0c0d0a0b0809);
+  // the code units to convert
+  const __mmask32 todo = _bzhi_u32(0xFFFFFFFF, uint32_t(end - buf));
+  __m512i in = _mm512_maskz_loadu_epi16(todo, buf);
+  if (big_endian) {
+    in = _mm512_shuffle_epi8(in, byteflip);
+  }
+
+  // H - bitmask for high surrogates
+  const __mmask32 H =
+      _mm512_cmpeq_epi16_mask(_mm512_and_si512(in, v_fc00), v_d800);
+  // H - bitmask for low surrogates
+  const __mmask32 L =
+      _mm512_cmpeq_epi16_mask(_mm512_and_si512(in, v_fc00), v_dc00);
+
+  if ((H | L)) {
+    // surrogate pair(s) in a register
+    const __mmask32 V =
+        (L ^ (carry | (H << 1))); // A high surrogate must be followed by low
+                                  // one and a low one must be preceded by a
+                                  // high one. If valid, V should be equal to 0
+
+    if (V == 0) {
+      // valid case
+      /*
+          Input surrogate pair:
+          |1101.11aa.aaaa.aaaa|1101.10bb.bbbb.bbbb|
+              low surrogate      high surrogate
+      */
+      /*  1. Expand all code units to 32-bit code units
+          in
+         |0000.0000.0000.0000.1101.11aa.aaaa.aaaa|0000.0000.0000.0000.1101.10bb.bbbb.bbbb|
+      */
+      const __m512i first = _mm512_cvtepu16_epi32(_mm512_castsi512_si256(in));
+      const __m512i second =
+          _mm512_cvtepu16_epi32(_mm512_extracti32x8_epi32(in, 1));
+
+      /*  2. Shift by one 16-bit word to align low surrogates with high
+         surrogates in
+         |0000.0000.0000.0000.1101.11aa.aaaa.aaaa|0000.0000.0000.0000.1101.10bb.bbbb.bbbb|
+          shifted
+         |????.????.????.????.????.????.????.????|0000.0000.0000.0000.1101.11aa.aaaa.aaaa|
+      */
+      const __m512i shifted_first = _mm512_alignr_epi32(second, first, 1);
+      const __m512i shifted_second =
+          _mm512_alignr_epi32(_mm512_setzero_si512(), second, 1);
+
+      /*  3. Align all high surrogates in first and second by shifting to the
+         left by 10 bits
+          |0000.0000.0000.0000.1101.11aa.aaaa.aaaa|0000.0011.0110.bbbb.bbbb.bb00.0000.0000|
+      */
+      const __m512i aligned_first =
+          _mm512_mask_slli_epi32(first, (__mmask16)H, first, 10);
+      const __m512i aligned_second =
+          _mm512_mask_slli_epi32(second, (__mmask16)(H >> 16), second, 10);
+
+      /*  4. Remove surrogate prefixes and add offset 0x10000 by adding in,
+         shifted and constant in
+         |0000.0000.0000.0000.1101.11aa.aaaa.aaaa|0000.0011.0110.bbbb.bbbb.bb00.0000.0000|
+          shifted
+         |????.????.????.????.????.????.????.????|0000.0000.0000.0000.1101.11aa.aaaa.aaaa|
+          constant|1111.1100.1010.0000.0010.0100.0000.0000|1111.1100.1010.0000.0010.0100.0000.0000|
+      */
+      const __m512i constant = _mm512_set1_epi32((uint32_t)0xfca02400);
+      const __m512i added_first = _mm512_mask_add_epi32(
+          aligned_first, (__mmask16)H, aligned_first, shifted_first);
+      const __m512i utf32_first = _mm512_mask_add_epi32(
+          added_first, (__mmask16)H, added_first, constant);
+
+      const __m512i added_second = _mm512_mask_add_epi32(
+          aligned_second, (__mmask16)(H >> 16), aligned_second, shifted_second);
+      const __m512i utf32_second = _mm512_mask_add_epi32(
+          added_second, (__mmask16)(H >> 16), added_second, constant);
+
+      //  5. Store all valid UTF-32 code units (low surrogate positions are
+      //  invalid)
+      const __mmask32 valid = ~L & todo;
+      // We deliberately do a _mm512_maskz_compress_epi32 followed by
+      // storeu_epi32 to ease performance portability to Zen 4.
+      const __m512i compressed_first =
+          _mm512_maskz_compress_epi32((__mmask16)(valid), utf32_first);
+      const size_t howmany1 = count_ones((uint16_t)(valid));
+      _mm512_mask_storeu_epi32((__m512i *)utf32_output,
+                               __mmask16((1U << howmany1) - 1),
+                               compressed_first);
+      utf32_output += howmany1;
+      const __m512i compressed_second =
+          _mm512_maskz_compress_epi32((__mmask16)(valid >> 16), utf32_second);
+      const size_t howmany2 = count_ones((uint16_t)(valid >> 16));
+      // The following could be unsafe in some cases?
+      //_mm512_storeu_epi32((__m512i *) utf32_output, compressed_second);
+      _mm512_mask_storeu_epi32((__m512i *)utf32_output,
+                               __mmask16((1U << howmany2) - 1),
+                               compressed_second);
+      utf32_output += howmany2;
+    } else {
+      // invalid case
+      return 0;
+    }
+  } else {
+    // no surrogates
+    // extend all thirty-two 16-bit code units to thirty-two 32-bit code units
+    const __m512i first = _mm512_cvtepu16_epi32(_mm512_castsi512_si256(in));
+    const __m512i second =
+        _mm512_cvtepu16_epi32(_mm512_extracti32x8_epi32(in, 1));
+    _mm512_mask_storeu_epi32((__m512i *)(utf32_output), __mmask16(todo), first);
+    _mm512_mask_storeu_epi32((__m512i *)(utf32_output) + 1,
+                             __mmask16(todo >> 16), second);
+    utf32_output += end - buf;
+  }
+  return size_t(utf32_output - start);
+}
+
 /*
-  Returns a pair: the first unprocessed byte from buf and utf32_output
-  A scalar routing should carry on the conversion of the tail.
+  Returns a tuple: the first unprocessed code unit from buf, utf32_output and
+  whether the input is valid. The whole input is processed if it is valid.
 */
 template <endianness big_endian>
-std::tuple<const char16_t *, char32_t *, bool>
+simdutf_really_inline std::tuple<const char16_t *, char32_t *, bool>
 convert_utf16_to_utf32(const char16_t *buf, size_t len,
                        char32_t *utf32_output) {
   const char16_t *end = buf + len;
@@ -26412,12 +27803,31 @@ convert_utf16_to_utf32(const char16_t *buf, size_t len,
       carry = 0;
     }
   } // while
-  return std::make_tuple(buf + carry, utf32_output, true);
+  const char16_t *const rest = buf + carry;
+  const size_t remaining = size_t(end - rest);
+  if (remaining == 0) {
+    return std::make_tuple(rest, utf32_output, true);
+  }
+  if (remaining < 8) {
+    SIMDUTF_VZEROUPPER();
+    const size_t written = scalar::utf16_to_utf32::convert<big_endian>(
+        rest, remaining, utf32_output);
+    if (written == 0) {
+      return std::make_tuple(rest, utf32_output, false);
+    }
+    return std::make_tuple(end, utf32_output + written, true);
+  }
+  const size_t written =
+      convert_utf16_to_utf32_masked<big_endian>(buf, end, utf32_output, carry);
+  if (written == 0) {
+    return std::make_tuple(rest, utf32_output, false);
+  }
+  return std::make_tuple(end, utf32_output + written, true);
 }
 /* end file src\icelake\icelake_convert_utf16_to_utf32.inl.cpp */
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
-#if SIMDUTF_FEATURE_UTF32
+#if SIMDUTF_FEATURE_UTF32 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\icelake\icelake_convert_utf32_to_latin1.inl.cpp */
 // file included directly
 size_t icelake_convert_utf32_to_latin1(const char32_t *buf, size_t len,
@@ -26494,7 +27904,7 @@ icelake_convert_utf32_to_latin1_with_errors(const char32_t *buf, size_t len,
   return std::make_pair(result(error_code::SUCCESS, len), latin1_output);
 }
 /* end file src\icelake\icelake_convert_utf32_to_latin1.inl.cpp */
-#endif // SIMDUTF_FEATURE_UTF32
+#endif // SIMDUTF_FEATURE_UTF32 && SIMDUTF_FEATURE_LATIN1
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 /* begin file src\icelake\icelake_convert_utf32_to_utf8.inl.cpp */
@@ -27572,7 +28982,7 @@ bool validate_utf32(const char32_t *buf, size_t len) {
 }
 /* end file src\icelake\icelake_utf32_validation.inl.cpp */
 #endif // SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_DETECT_ENCODING
-#if SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\icelake\icelake_convert_latin1_to_utf8.inl.cpp */
 // file included directly
 
@@ -27682,7 +29092,7 @@ size_t latin1_to_utf8_avx512_start(const char *buf, size_t len,
   return (size_t)(utf8_output - start);
 }
 /* end file src\icelake\icelake_convert_latin1_to_utf8.inl.cpp */
-#endif // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 #if SIMDUTF_FEATURE_UTF16
 /* begin file src\icelake\icelake_convert_latin1_to_utf16.inl.cpp */
 // file included directly
@@ -27723,7 +29133,7 @@ size_t icelake_convert_latin1_to_utf16(const char *latin1_input, size_t len,
 }
 /* end file src\icelake\icelake_convert_latin1_to_utf16.inl.cpp */
 #endif // SIMDUTF_FEATURE_UTF16
-#if SIMDUTF_FEATURE_UTF32
+#if SIMDUTF_FEATURE_UTF32 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\icelake\icelake_convert_latin1_to_utf32.inl.cpp */
 void avx512_convert_latin1_to_utf32(const char *buf, size_t len,
                                     char32_t *utf32_output) {
@@ -27749,7 +29159,7 @@ void avx512_convert_latin1_to_utf32(const char *buf, size_t len,
   _mm512_mask_storeu_epi32((__m512i *)utf32_output, mask, out);
 }
 /* end file src\icelake\icelake_convert_latin1_to_utf32.inl.cpp */
-#endif // SIMDUTF_FEATURE_UTF32
+#endif // SIMDUTF_FEATURE_UTF32 && SIMDUTF_FEATURE_LATIN1
 #if SIMDUTF_FEATURE_BASE64
 /* begin file src\icelake\icelake_base64.inl.cpp */
 // file included directly
@@ -27847,6 +29257,19 @@ static inline size_t write_multi_lf_m256i(__m256i chunk, uint8_t *out,
   }
 }
 
+// Encodes 48 bytes (loaded with a plain 64-byte load) into 64 bytes.
+static inline void encode_block(const uint8_t *input, uint8_t *out,
+                                const __m512i shuffle_input,
+                                const __m512i multi_shifts,
+                                const __m512i lookup) {
+  const __m512i v =
+      _mm512_loadu_si512(reinterpret_cast<const __m512i *>(input));
+  const __m512i in = _mm512_permutexvar_epi8(shuffle_input, v);
+  const __m512i indices = _mm512_multishift_epi64_epi8(multi_shifts, in);
+  _mm512_storeu_si512(reinterpret_cast<__m512i *>(out),
+                      _mm512_permutexvar_epi8(indices, lookup));
+}
+
 template <bool base64_url, bool use_lines>
 size_t encode_base64_impl(char *dst, const char *src, size_t srclen,
                           base64_options options,
@@ -27874,9 +29297,36 @@ size_t encode_base64_impl(char *dst, const char *src, size_t srclen,
   __mmask64 input_mask = 0xffffffffffff; // (1 << 48) - 1
   // We want that input == end_input means that we must stop.
   const uint8_t *end_input = input + (size - (size % 48));
+  // Masked loads are noticeably slower than plain loads once the data no
+  // longer fits in L1. We use plain 64-byte loads as long as at least 64
+  // bytes remain readable, and fall back on masked loads near the end.
+  const uint8_t *const input_end = input + size;
+  if (!use_lines) {
+    // Most of the input: blocks that can use plain 64-byte loads, several
+    // blocks per iteration, without a bound check per block. The loop below
+    // handles the remaining full block, if any.
+    constexpr size_t unroll = 8;
+    size_t plain_blocks = size >= 64 ? (size - 16) / 48 : 0;
+    for (; plain_blocks >= unroll; plain_blocks -= unroll) {
+      for (size_t k = 0; k < unroll; k++) {
+        encode_block(input + 48 * k, out + 64 * k, shuffle_input, multi_shifts,
+                     lookup);
+      }
+      input += 48 * unroll;
+      out += 64 * unroll;
+    }
+    for (; plain_blocks > 0; plain_blocks--) {
+      encode_block(input, out, shuffle_input, multi_shifts, lookup);
+      input += 48;
+      out += 64;
+    }
+  }
   while (input != end_input) {
-    const __m512i v = _mm512_maskz_loadu_epi8(
-        input_mask, reinterpret_cast<const __m512i *>(input));
+    const __m512i v =
+        (size_t(input_end - input) >= 64)
+            ? _mm512_loadu_si512(reinterpret_cast<const __m512i *>(input))
+            : _mm512_maskz_loadu_epi8(input_mask,
+                                      reinterpret_cast<const __m512i *>(input));
     const __m512i in = _mm512_permutexvar_epi8(shuffle_input, v);
     const __m512i indices = _mm512_multishift_epi64_epi8(multi_shifts, in);
     const __m512i result = _mm512_permutexvar_epi8(indices, lookup);
@@ -28088,9 +29538,6 @@ static inline void base64_decode_block_safe(char *out, const char *src) {
   base64_decode_safe(
       out, _mm512_loadu_si512(reinterpret_cast<const __m512i *>(src)));
 }
-static inline void base64_decode_block(char *out, block64 *b) {
-  base64_decode(out, b->chunks[0]);
-}
 static inline void base64_decode_block_safe(char *out, block64 *b) {
   base64_decode_safe(out, b->chunks[0]);
 }
@@ -28136,6 +29583,99 @@ static inline void load_base64_lookups(__m512i &lookup0, __m512i &lookup1) {
   }
 }
 
+static simdutf_really_inline __m512i
+load_gap_block(const char *src, size_t eol, const base64_lines::step &s) {
+  return _mm512_mask_blend_epi8(s.blend, _mm512_loadu_si512(src),
+                                _mm512_loadu_si512(src + eol));
+}
+
+simdutf_really_inline void decode_fixed_lines_impl(char *&dst, const char *&src,
+                                                   const char *srcend,
+                                                   const __m512i lookup0,
+                                                   const __m512i lookup1,
+                                                   size_t consumed) {
+  base64_lines::plan plan;
+  if (!base64_lines::make_plan(src, size_t(srcend - src), plan, 2048,
+                               consumed)) {
+    return;
+  }
+  src += plan.skip;
+  const size_t cycle = plan.cycle;
+  size_t i = plan.start;
+  for (;;) {
+    const base64_lines::step &s0 = plan.steps[i];
+    const base64_lines::step &s1 = plan.steps[i + 1];
+    const base64_lines::step &s2 = plan.steps[i + 2];
+    const base64_lines::step &s3 = plan.steps[i + 3];
+    const size_t a1 = s0.advance;
+    const size_t a2 = a1 + s1.advance;
+    const size_t a3 = a2 + s2.advance;
+    if (!base64_lines::has_room(src, srcend, a3)) {
+      return;
+    }
+    const char *src1 = src + a1;
+    const char *src2 = src + a2;
+    const char *src3 = src + a3;
+    const __m512i v0 = load_gap_block(src, plan.eol, s0);
+    const __m512i v1 = load_gap_block(src1, plan.eol, s1);
+    const __m512i v2 = load_gap_block(src2, plan.eol, s2);
+    const __m512i v3 = load_gap_block(src3, plan.eol, s3);
+    const __m512i t0 = _mm512_permutex2var_epi8(lookup0, v0, lookup1);
+    const __m512i t1 = _mm512_permutex2var_epi8(lookup0, v1, lookup1);
+    const __m512i t2 = _mm512_permutex2var_epi8(lookup0, v2, lookup1);
+    const __m512i t3 = _mm512_permutex2var_epi8(lookup0, v3, lookup1);
+    const __m512i any =
+        _mm512_ternarylogic_epi32(_mm512_ternarylogic_epi32(t0, t1, t2, 0xfe),
+                                  _mm512_ternarylogic_epi32(v0, v1, v2, 0xfe),
+                                  _mm512_or_si512(t3, v3), 0xfe);
+    const uint32_t eol_error = uint32_t(
+        base64_lines::check_eol(src, s0) | base64_lines::check_eol(src1, s1) |
+        base64_lines::check_eol(src2, s2) | base64_lines::check_eol(src3, s3));
+    if (simdutf_unlikely((_mm512_movepi8_mask(any) | eol_error) != 0)) {
+      return;
+    }
+    _mm512_storeu_si512(dst, base64_pack(t0));
+    _mm512_storeu_si512(dst + 48, base64_pack(t1));
+    _mm512_storeu_si512(dst + 96, base64_pack(t2));
+    _mm512_mask_storeu_epi8(dst + 144, 0xffffffffffff, base64_pack(t3));
+    src = src3 + s3.advance;
+    dst += 192;
+    i += 4;
+    while (i >= cycle) {
+      i -= cycle;
+    }
+  }
+}
+
+// consumed: characters before src, decoded as plain base64 (no line break).
+static inline base64_lines::progress
+decode_fixed_lines(char *dst, const char *src, const char *srcend,
+                   const __m512i lookup0, const __m512i lookup1,
+                   size_t consumed) {
+  char *out = dst;
+  const char *in = src;
+  decode_fixed_lines_impl(out, in, srcend, lookup0, lookup1, consumed);
+  return {size_t(in - src), size_t(out - dst)};
+}
+
+static inline base64_lines::progress
+decode_fixed_lines(char *, const char16_t *, const char16_t *, const __m512i,
+                   const __m512i, size_t) {
+  return {0, 0};
+}
+
+// Whether the first line could be 64 to 127 characters long, as with PEM (64)
+// and MIME (76): a line break among characters 64 to 127. Shorter lines do
+// not take the fast path. The caller ensures 128 readable bytes.
+static simdutf_really_inline bool early_line_break(const char *src) {
+  return _mm512_cmpeq_epi8_mask(_mm512_loadu_si512(src + 64),
+                                _mm512_set1_epi8('\n')) != 0;
+}
+
+static simdutf_really_inline bool early_line_break(const char16_t *) {
+  return false;
+}
+
 template <bool base64_url, bool ignore_garbage, bool default_or_url,
           typename chartype>
 full_result
@@ -28147,7 +29687,10 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t padding_characters = ri.equalsigns;
   srclen = ri.srclen;
@@ -28160,7 +29703,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
   }
   const chartype *const srcinit = src;
   const char *const dstinit = dst;
-  const chartype *const srcend = src + srclen;
+  const chartype *srcend = src + srclen;
 
   // A 64-byte store writes 16 bytes past the 48 valid bytes it produces, so it
   // is only allowed when at least 16 more bytes of real output follow it. We
@@ -28174,10 +29717,21 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
 
   // figure out why block_size == 2 is sometimes best???
   constexpr size_t block_size = 6;
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
-  if (srclen >= 64) {
-    const chartype *const srcend64 = src + srclen - 64;
+  // Fixed-length lines (see base64_lines.h): short lines are found here,
+  // longer ones when the first line break stops the clean loop below. Clean
+  // inputs never search for a line break past their first 128 characters.
+  bool try_lines = size_t(srcend - src) >= 2048;
+  if (try_lines && early_line_break(src)) {
+    try_lines = false;
+    const base64_lines::progress p =
+        decode_fixed_lines(dst, src, srcend, lookup0, lookup1, 0);
+    src += p.read;
+    dst += p.written;
+  }
+  if (size_t(srcend - src) >= 64) {
+    const chartype *const srcend64 = srcend - 64;
     // 512 input bytes / iteration, matching Turbo's DS256×2 inner loop.
     // DNS messages are ~350 bytes so they never enter; a whitespace hit in
     // the first group would throw the work away.
@@ -28230,6 +29784,13 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       const __m512i p6 = base64_pack(t6);
       const __m512i p7 = base64_pack(t7);
       if (simdutf_unlikely(_mm512_movepi8_mask(any) != 0)) {
+        // With long fixed-length lines, the first line break stops this loop.
+        if (try_lines) {
+          const base64_lines::progress p = decode_fixed_lines(
+              dst, src, srcend, lookup0, lookup1, size_t(src - srcinit));
+          src += p.read;
+          dst += p.written;
+        }
         break;
       }
       // Overlapping 64-byte stores for all but the last of the group: a later
@@ -28284,6 +29845,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     while (src <= srcend64) {
       block64 b;
       load_block(&b, src);
+      const __m512i raw = b.chunks[0];
       src += 64;
       uint64_t error = 0;
       uint64_t badcharmask =
@@ -28293,6 +29855,25 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         size_t error_offset = _tzcnt_u64(error);
         return {error_code::INVALID_BASE64_CHARACTER,
                 size_t(src - srcinit + error_offset), size_t(dst - dstinit)};
+      }
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals =
+            _mm512_cmpeq_epi8_mask(raw, _mm512_set1_epi8('='));
+        if (equals != 0) {
+          const size_t offset = _tzcnt_u64(equals);
+          equallocation = size_t(src - 64 - srcinit) + offset;
+          padding_characters = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += compress_block(
+              &b, badcharmask | (~uint64_t(0) << offset), bufferptr);
+          break;
+        }
       }
       if (badcharmask != 0) {
         // optimization opportunity: check for simple masks like those made of
@@ -28327,6 +29908,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     __mmask64 input_mask = ((__mmask64)1 << last_block_len) - 1;
     block64 b;
     load_block_partial(&b, src, input_mask);
+    const __m512i raw = b.chunks[0];
     uint64_t error = 0;
     uint64_t badcharmask = to_base64_mask<ignore_garbage>(&b, &error, lookup0,
                                                           lookup1, input_mask);
@@ -28334,6 +29916,23 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       size_t error_offset = _tzcnt_u64(error);
       return {error_code::INVALID_BASE64_CHARACTER,
               size_t(src - srcinit + error_offset), size_t(dst - dstinit)};
+    }
+    if (ignore_garbage) {
+      const uint64_t equals =
+          _mm512_mask_cmpeq_epi8_mask(input_mask, raw, _mm512_set1_epi8('='));
+      if (equals != 0) {
+        const size_t offset = _tzcnt_u64(equals);
+        equallocation = size_t(src - srcinit) + offset;
+        padding_characters = 1;
+        srclen = equallocation;
+        full_input_length = equallocation + 1;
+        if (srclen == 0) {
+          return {SUCCESS, full_input_length, 0};
+        }
+        srcend = srcinit + srclen;
+        badcharmask |= ~uint64_t(0) << offset;
+        last_block_len = int(offset);
+      }
     }
     src += last_block_len;
     bufferptr += compress_block(&b, badcharmask, bufferptr);
@@ -28408,7 +30007,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
              (idx >= 2 || padding_characters == 0)) ||
             (last_chunk_options ==
                  last_chunk_handling_options::only_full_chunks &&
-             (idx >= 2 || padding_characters == 0))) {
+             (idx >= 2 || (idx != 0 && padding_characters == 0)))) {
           if (output_len > 0) {
             _mm512_mask_storeu_epi8((__m512i *)dst, output_mask, shuffled);
             dst += output_len;
@@ -28516,7 +30115,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 
 simdutf_warn_unused size_t icelake_binary_length_from_base64(const char *input,
@@ -28898,6 +30497,140 @@ namespace simdutf {
 namespace icelake {
 
 #if SIMDUTF_FEATURE_DETECT_ENCODING
+namespace {
+namespace encoding_detection {
+
+struct utf16le_checker {
+  uint32_t error = 0;
+  uint32_t ends_with_high = 0;
+
+  simdutf_really_inline void check(const __m512i data) {
+    const __m512i diff =
+        _mm512_sub_epi16(data, _mm512_set1_epi16(uint16_t(0xD800)));
+    const __mmask32 surrogates =
+        _mm512_cmplt_epu16_mask(diff, _mm512_set1_epi16(uint16_t(0x0800)));
+    const __mmask32 highsurrogates =
+        _mm512_cmplt_epu16_mask(diff, _mm512_set1_epi16(uint16_t(0x0400)));
+    const __mmask32 lowsurrogates = surrogates ^ highsurrogates;
+    error |= (((uint32_t(highsurrogates) << 1) | ends_with_high) !=
+              uint32_t(lowsurrogates));
+    ends_with_high = uint32_t(highsurrogates) >> 31;
+  }
+
+  simdutf_really_inline void check_ascii() {
+    error |= ends_with_high;
+    ends_with_high = 0;
+  }
+
+  simdutf_really_inline bool errors() const { return error != 0; }
+};
+
+struct utf32le_checker {
+  __m512i currentmax = _mm512_setzero_si512();
+  __m512i currentoffsetmax = _mm512_setzero_si512();
+
+  simdutf_really_inline void check(const __m512i data) {
+    const __m512i offset = _mm512_set1_epi32((uint32_t)0xffff2000);
+    currentoffsetmax =
+        _mm512_max_epu32(_mm512_add_epi32(data, offset), currentoffsetmax);
+    currentmax = _mm512_max_epu32(data, currentmax);
+  }
+
+  simdutf_really_inline bool errors() const {
+    const __mmask16 too_large = _mm512_cmpgt_epu32_mask(
+        currentmax, _mm512_set1_epi32((uint32_t)0x10ffff));
+    const __mmask16 surrogate = _mm512_cmpgt_epu32_mask(
+        currentoffsetmax, _mm512_set1_epi32((uint32_t)0xfffff7ff));
+    return (too_large | surrogate) != 0;
+  }
+};
+
+struct checkers {
+  avx512_utf8_checker utf8{};
+  utf16le_checker utf16{};
+  utf32le_checker utf32{};
+
+  template <bool check_utf8, bool check_utf16, bool check_utf32>
+  simdutf_really_inline void check_block(const __m512i in) {
+    if constexpr (check_utf8) {
+      const bool ascii = utf8.check_next_input(in);
+      if constexpr (check_utf16) {
+        if (ascii) {
+          utf16.check_ascii();
+        } else {
+          utf16.check(in);
+        }
+      }
+    } else if constexpr (check_utf16) {
+      utf16.check(in);
+    }
+    if constexpr (check_utf32) {
+      utf32.check(in);
+    }
+  }
+
+  simdutf_really_inline int still_valid(int active) const {
+    if ((active & encoding_type::UTF8) && utf8.errors()) {
+      active &= ~encoding_type::UTF8;
+    }
+    if ((active & encoding_type::UTF16_LE) && utf16.errors()) {
+      active &= ~encoding_type::UTF16_LE;
+    }
+    if ((active & encoding_type::UTF32_LE) && utf32.errors()) {
+      active &= ~encoding_type::UTF32_LE;
+    }
+    return active;
+  }
+};
+
+constexpr size_t stride = 16 * 64;
+
+template <bool check_utf8, bool check_utf16, bool check_utf32>
+size_t check_blocks(checkers &c, const char *input, size_t idx, size_t end,
+                    int &active) {
+  while (true) {
+    const size_t stop = (end - idx > stride) ? idx + stride : end;
+    for (; idx < stop; idx += 64) {
+      const __m512i in = _mm512_loadu_si512((const __m512i *)(input + idx));
+      c.check_block<check_utf8, check_utf16, check_utf32>(in);
+    }
+    const int valid = c.still_valid(active);
+    if (idx >= end || valid != active) {
+      active = valid;
+      return idx;
+    }
+  }
+}
+
+template <bool check_utf32>
+simdutf_really_inline int detect_short(const char *input, size_t length) {
+  checkers c{};
+  size_t idx = 0;
+  for (; length - idx >= 64; idx += 64) {
+    const __m512i in = _mm512_loadu_si512((const __m512i *)(input + idx));
+    c.check_block<true, true, check_utf32>(in);
+  }
+  const __mmask64 read_mask = (__mmask64(1) << (length - idx)) - 1;
+  const __m512i in =
+      _mm512_maskz_loadu_epi8(read_mask, (const __m512i *)(input + idx));
+  c.check_block<true, true, check_utf32>(in);
+  c.utf8.check_eof();
+  int out = 0;
+  if (!c.utf8.errors()) {
+    out |= encoding_type::UTF8;
+  }
+  if (!c.utf16.errors()) {
+    out |= encoding_type::UTF16_LE;
+  }
+  if (check_utf32 && !c.utf32.errors()) {
+    out |= encoding_type::UTF32_LE;
+  }
+  return out;
+}
+
+} // namespace encoding_detection
+} // unnamed namespace
+
 simdutf_warn_unused int
 implementation::detect_encodings(const char *input,
                                  size_t length) const noexcept {
@@ -28906,75 +30639,79 @@ implementation::detect_encodings(const char *input,
   if (bom_encoding != encoding_type::unspecified) {
     return bom_encoding;
   }
+  if (length < encoding_detection::stride) {
+    if (length % 2 == 1) {
+      return validate_utf8(input, length) ? encoding_type::UTF8 : 0;
+    }
+    return length % 4 == 0
+               ? encoding_detection::detect_short<true>(input, length)
+               : encoding_detection::detect_short<false>(input, length);
+  }
+  int active = encoding_type::UTF8;
+  if (length % 2 == 0) {
+    active |= encoding_type::UTF16_LE;
+  }
+  if (length % 4 == 0) {
+    active |= encoding_type::UTF32_LE;
+  }
+  constexpr int utf8 = encoding_type::UTF8;
+  constexpr int utf16 = encoding_type::UTF16_LE;
+  constexpr int utf32 = encoding_type::UTF32_LE;
 
-  int out = 0;
-  uint32_t utf16_err = (length % 2);
-  uint32_t utf32_err = (length % 4);
-  uint32_t ends_with_high = 0;
-  avx512_utf8_checker checker{};
-  const __m512i offset = _mm512_set1_epi32((uint32_t)0xffff2000);
-  __m512i currentmax = _mm512_setzero_si512();
-  __m512i currentoffsetmax = _mm512_setzero_si512();
-  const char *ptr = input;
-  const char *end = ptr + length;
-  for (; end - ptr >= 64; ptr += 64) {
-    // utf8 checks
-    const __m512i data = _mm512_loadu_si512((const __m512i *)ptr);
-    checker.check_next_input(data);
-
-    // utf16le_checks
-    __m512i diff = _mm512_sub_epi16(data, _mm512_set1_epi16(uint16_t(0xD800)));
-    __mmask32 surrogates =
-        _mm512_cmplt_epu16_mask(diff, _mm512_set1_epi16(uint16_t(0x0800)));
-    __mmask32 highsurrogates =
-        _mm512_cmplt_epu16_mask(diff, _mm512_set1_epi16(uint16_t(0x0400)));
-    __mmask32 lowsurrogates = surrogates ^ highsurrogates;
-    utf16_err |= (((highsurrogates << 1) | ends_with_high) != lowsurrogates);
-    ends_with_high = ((highsurrogates & 0x80000000) != 0);
-
-    // utf32le checks
-    currentoffsetmax =
-        _mm512_max_epu32(_mm512_add_epi32(data, offset), currentoffsetmax);
-    currentmax = _mm512_max_epu32(data, currentmax);
+  encoding_detection::checkers c{};
+  const size_t end = length - length % 64;
+  size_t idx = 0;
+  while (idx < end) {
+    switch (active) {
+    case utf8 | utf16 | utf32:
+    case utf8 | utf32:
+      idx = encoding_detection::check_blocks<true, true, true>(c, input, idx,
+                                                               end, active);
+      break;
+    case utf8 | utf16:
+      idx = encoding_detection::check_blocks<true, true, false>(c, input, idx,
+                                                                end, active);
+      break;
+    case utf8:
+      if (idx != 0) {
+        const size_t start = scalar::utf8::trim_partial_utf8(input, idx);
+        return validate_utf8(input + start, length - start) ? utf8 : 0;
+      }
+      idx = encoding_detection::check_blocks<true, false, false>(
+          c, input, idx, detail::min(end, encoding_detection::stride), active);
+      break;
+    case utf16 | utf32:
+      idx = encoding_detection::check_blocks<false, true, true>(c, input, idx,
+                                                                end, active);
+      break;
+    case utf16:
+      idx = encoding_detection::check_blocks<false, true, false>(c, input, idx,
+                                                                 end, active);
+      break;
+    case utf32:
+      idx = encoding_detection::check_blocks<false, false, true>(c, input, idx,
+                                                                 end, active);
+      break;
+    default:
+      return 0;
+    }
   }
 
   // last block with 0 <= len < 64
-  __mmask64 read_mask = (__mmask64(1) << (end - ptr)) - 1;
-  const __m512i data = _mm512_maskz_loadu_epi8(read_mask, (const __m512i *)ptr);
-  checker.check_next_input(data);
-
-  __m512i diff = _mm512_sub_epi16(data, _mm512_set1_epi16(uint16_t(0xD800)));
-  __mmask32 surrogates =
-      _mm512_cmplt_epu16_mask(diff, _mm512_set1_epi16(uint16_t(0x0800)));
-  __mmask32 highsurrogates =
-      _mm512_cmplt_epu16_mask(diff, _mm512_set1_epi16(uint16_t(0x0400)));
-  __mmask32 lowsurrogates = surrogates ^ highsurrogates;
-  utf16_err |= (((highsurrogates << 1) | ends_with_high) != lowsurrogates);
-
-  currentoffsetmax =
-      _mm512_max_epu32(_mm512_add_epi32(data, offset), currentoffsetmax);
-  currentmax = _mm512_max_epu32(data, currentmax);
-
-  const __m512i standardmax = _mm512_set1_epi32((uint32_t)0x10ffff);
-  const __m512i standardoffsetmax = _mm512_set1_epi32((uint32_t)0xfffff7ff);
-  __m512i is_zero =
-      _mm512_xor_si512(_mm512_max_epu32(currentmax, standardmax), standardmax);
-  utf32_err |= (_mm512_test_epi8_mask(is_zero, is_zero) != 0);
-  is_zero = _mm512_xor_si512(
-      _mm512_max_epu32(currentoffsetmax, standardoffsetmax), standardoffsetmax);
-  utf32_err |= (_mm512_test_epi8_mask(is_zero, is_zero) != 0);
-  checker.check_eof();
-  bool is_valid_utf8 = !checker.errors();
-  if (is_valid_utf8) {
-    out |= encoding_type::UTF8;
+  const __mmask64 read_mask = (__mmask64(1) << (length - idx)) - 1;
+  const __m512i data =
+      _mm512_maskz_loadu_epi8(read_mask, (const __m512i *)(input + idx));
+  if (active & utf8) {
+    c.utf8.check_next_input(data);
+    c.utf8.check_eof();
   }
-  if (utf16_err == 0) {
-    out |= encoding_type::UTF16_LE;
+  if (active & utf16) {
+    c.utf16.check(data);
   }
-  if (utf32_err == 0) {
-    out |= encoding_type::UTF32_LE;
+  if (active & utf32) {
+    c.utf32.check(data);
   }
-  return out;
+  return c.still_valid(active);
 }
 #endif // SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -29013,9 +30750,16 @@ implementation::validate_utf8(const char *buf, size_t len) const noexcept {
       checker.prev_incomplete = is_incomplete(prev3);
     }
   }
+  ptrdiff_t left_at_next_check = (end - ptr) - 1024;
   for (; end - ptr >= 64; ptr += 64) {
     const __m512i utf8 = _mm512_loadu_si512((const __m512i *)ptr);
-    checker.check_next_input(utf8);
+    if (!checker.check_next_input(utf8) &&
+        simdutf_unlikely(end - ptr <= left_at_next_check)) {
+      if (checker.errors()) {
+        return false;
+      }
+      left_at_next_check = (end - ptr) - 1024;
+    }
   }
   if (end != ptr) {
     const __m512i utf8 = _mm512_maskz_loadu_epi8(
@@ -29057,6 +30801,7 @@ simdutf_warn_unused result implementation::validate_utf8_with_errors(
       const size_t adjustment = 64 - misalignment;
       checker.check_next_input(_mm512_loadu_si512((const __m512i *)ptr));
       if (simdutf_unlikely(checker.errors())) {
+        SIMDUTF_VZEROUPPER();
         return scalar::utf8::rewind_and_validate_with_errors(buf, buf, len);
       }
       ptr += adjustment;
@@ -29097,6 +30842,7 @@ simdutf_warn_unused result implementation::validate_utf8_with_errors(
     if (safe != 0) {
       safe--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(buf),
         reinterpret_cast<const char *>(buf + safe), len - safe);
@@ -29125,6 +30871,7 @@ simdutf_warn_unused utf8_result implementation::validate_utf8_with_counts(
                                                    (const __m512i *)aligned);
       const bool ascii = checker.check_next_input(head);
       if (simdutf_unlikely(checker.errors())) {
+        SIMDUTF_VZEROUPPER();
         return scalar::utf8::rewind_and_validate_with_counts(buf, buf, len);
       }
       if (!ascii) {
@@ -29144,6 +30891,7 @@ simdutf_warn_unused utf8_result implementation::validate_utf8_with_counts(
     // SimdUnicode.
     const bool ascii = checker.check_next_input(utf8);
     if (simdutf_unlikely(checker.errors())) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(buf),
           reinterpret_cast<const char *>(buf + count), len - count);
@@ -29198,6 +30946,7 @@ simdutf_warn_unused utf8_result implementation::validate_utf8_with_counts(
   }
   checker.check_eof();
   if (simdutf_unlikely(checker.errors())) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(buf),
         reinterpret_cast<const char *>(buf + count), len - count);
@@ -29711,14 +31460,30 @@ simdutf_warn_unused result implementation::validate_utf16be_with_errors(
   return result(error_code::SUCCESS, len);
 }
 
+simdutf_really_inline void
+to_well_formed_utf16le_unsplit(const char16_t *input, size_t len,
+                               char16_t *output) noexcept {
+  return utf16fix_avx512<endianness::LITTLE>(input, len, output);
+}
+
 void implementation::to_well_formed_utf16le(const char16_t *input, size_t len,
                                             char16_t *output) const noexcept {
-  return utf16fix_avx512<endianness::LITTLE>(input, len, output);
+  aligned_split::transform<to_well_formed_utf16le_unsplit>(
+      input, len, output,
+      aligned_split::utf16_head<endianness::LITTLE>(input, len));
+}
+
+simdutf_really_inline void
+to_well_formed_utf16be_unsplit(const char16_t *input, size_t len,
+                               char16_t *output) noexcept {
+  return utf16fix_avx512<endianness::BIG>(input, len, output);
 }
 
 void implementation::to_well_formed_utf16be(const char16_t *input, size_t len,
                                             char16_t *output) const noexcept {
-  return utf16fix_avx512<endianness::BIG>(input, len, output);
+  aligned_split::transform<to_well_formed_utf16be_unsplit>(
+      input, len, output,
+      aligned_split::utf16_head<endianness::BIG>(input, len));
 }
 #endif // SIMDUTF_FEATURE_UTF16
 
@@ -29877,9 +31642,10 @@ simdutf_warn_unused result implementation::convert_utf8_to_latin1_with_errors(
     return {simdutf::SUCCESS, written};
   }
   size_t pos = obuf - buf;
-  result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-      pos, buf + pos, len - pos, latin1_output);
-  res.count += pos;
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::utf8_to_latin1::convert_with_errors(obuf, len - pos,
+                                                           olatin1_output);
+  res.count += res.error ? pos : size_t(olatin1_output - latin1_output);
   return res;
 }
 
@@ -29971,6 +31737,7 @@ simdutf_warn_unused size_t implementation::convert_utf8_to_utf32(
     ret.first += 1;
   }
   if (ret.first != end) {
+    SIMDUTF_VZEROUPPER();
     const size_t scalar_saved_bytes = scalar::utf8_to_utf32::convert(
         ret.first, len - (ret.first - buf), utf32_out + saved_bytes);
     if (scalar_saved_bytes == 0) {
@@ -30006,6 +31773,7 @@ simdutf_warn_unused result implementation::convert_utf8_to_utf32_with_errors(
         return {simdutf::TOO_LONG, pos};
       }
     }
+    SIMDUTF_VZEROUPPER();
     // todo: we reset the output to utf32 instead of using std::get<2.(ret) as
     // you'd expect. that is because
     // validating_utf8_to_fixed_length_with_constant_checks may have processed
@@ -30032,6 +31800,7 @@ simdutf_warn_unused result implementation::convert_utf8_to_utf32_with_errors(
   }
 
   if (std::get<0>(ret) != end) {
+    SIMDUTF_VZEROUPPER();
     auto scalar_result = scalar::utf8_to_utf32::convert_with_errors(
         std::get<0>(ret), len - (std::get<0>(ret) - buf),
         reinterpret_cast<char32_t *>(utf32_output) + saved_bytes);
@@ -30212,6 +31981,7 @@ simdutf_warn_unused size_t implementation::convert_utf32_to_utf8(
   }
   size_t saved_bytes = ret.second - utf8_output;
   if (ret.first != buf + len) {
+    SIMDUTF_VZEROUPPER();
     const size_t scalar_saved_bytes = scalar::utf32_to_utf8::convert(
         ret.first, len - (ret.first - buf), ret.second);
     if (scalar_saved_bytes == 0) {
@@ -30323,17 +32093,7 @@ simdutf_warn_unused size_t implementation::convert_utf16le_to_utf32(
   if (!std::get<2>(ret)) {
     return 0;
   }
-  size_t saved_bytes = std::get<1>(ret) - utf32_output;
-  if (std::get<0>(ret) != buf + len) {
-    const size_t scalar_saved_bytes =
-        scalar::utf16_to_utf32::convert<endianness::LITTLE>(
-            std::get<0>(ret), len - (std::get<0>(ret) - buf), std::get<1>(ret));
-    if (scalar_saved_bytes == 0) {
-      return 0;
-    }
-    saved_bytes += scalar_saved_bytes;
-  }
-  return saved_bytes;
+  return std::get<1>(ret) - utf32_output;
 }
 
 simdutf_warn_unused size_t implementation::convert_utf16be_to_utf32(
@@ -30343,17 +32103,7 @@ simdutf_warn_unused size_t implementation::convert_utf16be_to_utf32(
   if (!std::get<2>(ret)) {
     return 0;
   }
-  size_t saved_bytes = std::get<1>(ret) - utf32_output;
-  if (std::get<0>(ret) != buf + len) {
-    const size_t scalar_saved_bytes =
-        scalar::utf16_to_utf32::convert<endianness::BIG>(
-            std::get<0>(ret), len - (std::get<0>(ret) - buf), std::get<1>(ret));
-    if (scalar_saved_bytes == 0) {
-      return 0;
-    }
-    saved_bytes += scalar_saved_bytes;
-  }
-  return saved_bytes;
+  return std::get<1>(ret) - utf32_output;
 }
 
 simdutf_warn_unused result implementation::convert_utf16le_to_utf32_with_errors(
@@ -30368,20 +32118,8 @@ simdutf_warn_unused result implementation::convert_utf16le_to_utf32_with_errors(
     scalar_res.count += (std::get<0>(ret) - buf);
     return scalar_res;
   }
-  size_t saved_bytes = std::get<1>(ret) - utf32_output;
-  if (std::get<0>(ret) != buf + len) {
-    result scalar_res =
-        scalar::utf16_to_utf32::convert_with_errors<endianness::LITTLE>(
-            std::get<0>(ret), len - (std::get<0>(ret) - buf), std::get<1>(ret));
-    if (scalar_res.error) {
-      scalar_res.count += (std::get<0>(ret) - buf);
-      return scalar_res;
-    } else {
-      scalar_res.count += saved_bytes;
-      return scalar_res;
-    }
-  }
-  return simdutf::result(simdutf::SUCCESS, saved_bytes);
+  return simdutf::result(simdutf::SUCCESS,
+                         size_t(std::get<1>(ret) - utf32_output));
 }
 
 simdutf_warn_unused result implementation::convert_utf16be_to_utf32_with_errors(
@@ -30395,20 +32133,8 @@ simdutf_warn_unused result implementation::convert_utf16be_to_utf32_with_errors(
     scalar_res.count += (std::get<0>(ret) - buf);
     return scalar_res;
   }
-  size_t saved_bytes = std::get<1>(ret) - utf32_output;
-  if (std::get<0>(ret) != buf + len) {
-    result scalar_res =
-        scalar::utf16_to_utf32::convert_with_errors<endianness::BIG>(
-            std::get<0>(ret), len - (std::get<0>(ret) - buf), std::get<1>(ret));
-    if (scalar_res.error) {
-      scalar_res.count += (std::get<0>(ret) - buf);
-      return scalar_res;
-    } else {
-      scalar_res.count += saved_bytes;
-      return scalar_res;
-    }
-  }
-  return simdutf::result(simdutf::SUCCESS, saved_bytes);
+  return simdutf::result(simdutf::SUCCESS,
+                         size_t(std::get<1>(ret) - utf32_output));
 }
 
 simdutf_warn_unused size_t implementation::convert_valid_utf16le_to_utf32(
@@ -30419,17 +32145,7 @@ simdutf_warn_unused size_t implementation::convert_valid_utf16le_to_utf32(
   if (!std::get<2>(ret)) {
     return 0;
   }
-  size_t saved_bytes = std::get<1>(ret) - utf32_output;
-  if (std::get<0>(ret) != buf + len) {
-    const size_t scalar_saved_bytes =
-        scalar::utf16_to_utf32::convert<endianness::LITTLE>(
-            std::get<0>(ret), len - (std::get<0>(ret) - buf), std::get<1>(ret));
-    if (scalar_saved_bytes == 0) {
-      return 0;
-    }
-    saved_bytes += scalar_saved_bytes;
-  }
-  return saved_bytes;
+  return std::get<1>(ret) - utf32_output;
 }
 
 simdutf_warn_unused size_t implementation::convert_valid_utf16be_to_utf32(
@@ -30439,17 +32155,7 @@ simdutf_warn_unused size_t implementation::convert_valid_utf16be_to_utf32(
   if (!std::get<2>(ret)) {
     return 0;
   }
-  size_t saved_bytes = std::get<1>(ret) - utf32_output;
-  if (std::get<0>(ret) != buf + len) {
-    const size_t scalar_saved_bytes =
-        scalar::utf16_to_utf32::convert<endianness::BIG>(
-            std::get<0>(ret), len - (std::get<0>(ret) - buf), std::get<1>(ret));
-    if (scalar_saved_bytes == 0) {
-      return 0;
-    }
-    saved_bytes += scalar_saved_bytes;
-  }
-  return saved_bytes;
+  return std::get<1>(ret) - utf32_output;
 }
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
@@ -30476,16 +32182,15 @@ void implementation::change_endianness_utf16(const char16_t *input,
   }
 }
 
-simdutf_warn_unused size_t implementation::count_utf16le(
-    const char16_t *input, size_t length) const noexcept {
+simdutf_really_inline size_t count_utf16le_unsplit(const char16_t *input,
+                                                   size_t length) noexcept {
   const char16_t *ptr = input;
   size_t count{0};
+  const __m512i low = _mm512_set1_epi16((uint16_t)0xdc00);
+  const __m512i high = _mm512_set1_epi16((uint16_t)0xdfff);
 
   if (length >= 32) {
     const char16_t *end = input + length - 32;
-
-    const __m512i low = _mm512_set1_epi16((uint16_t)0xdc00);
-    const __m512i high = _mm512_set1_epi16((uint16_t)0xdfff);
 
     while (ptr <= end) {
       __m512i utf16 = _mm512_loadu_si512((const __m512i *)ptr);
@@ -30496,26 +32201,39 @@ simdutf_warn_unused size_t implementation::count_utf16le(
       count += count_ones(not_high_surrogate);
     }
   }
-
-  return count + scalar::utf16::count_code_points<endianness::LITTLE>(
-                     ptr, length - (ptr - input));
+  if (ptr == input + length) {
+    return count;
+  }
+  // fewer than 32 code units remain
+  const __mmask32 remaining =
+      _bzhi_u32(0xFFFFFFFF, uint32_t(length - (ptr - input)));
+  const __m512i utf16 = _mm512_maskz_loadu_epi16(remaining, ptr);
+  uint64_t not_high_surrogate = static_cast<uint64_t>(
+      _mm512_mask_cmpgt_epu16_mask(remaining, utf16, high) |
+      _mm512_mask_cmplt_epu16_mask(remaining, utf16, low));
+  return count + count_ones(not_high_surrogate);
 }
 
-simdutf_warn_unused size_t implementation::count_utf16be(
+simdutf_warn_unused size_t implementation::count_utf16le(
     const char16_t *input, size_t length) const noexcept {
+  return aligned_split::sum<count_utf16le_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+
+simdutf_really_inline size_t count_utf16be_unsplit(const char16_t *input,
+                                                   size_t length) noexcept {
   const char16_t *ptr = input;
   size_t count{0};
+  const __m512i low = _mm512_set1_epi16((uint16_t)0xdc00);
+  const __m512i high = _mm512_set1_epi16((uint16_t)0xdfff);
+  const __m512i byteflip = _mm512_setr_epi64(
+      0x0607040502030001, 0x0e0f0c0d0a0b0809, 0x0607040502030001,
+      0x0e0f0c0d0a0b0809, 0x0607040502030001, 0x0e0f0c0d0a0b0809,
+      0x0607040502030001, 0x0e0f0c0d0a0b0809);
   if (length >= 32) {
 
     const char16_t *end = input + length - 32;
 
-    const __m512i low = _mm512_set1_epi16((uint16_t)0xdc00);
-    const __m512i high = _mm512_set1_epi16((uint16_t)0xdfff);
-
-    const __m512i byteflip = _mm512_setr_epi64(
-        0x0607040502030001, 0x0e0f0c0d0a0b0809, 0x0607040502030001,
-        0x0e0f0c0d0a0b0809, 0x0607040502030001, 0x0e0f0c0d0a0b0809,
-        0x0607040502030001, 0x0e0f0c0d0a0b0809);
     while (ptr <= end) {
       __m512i utf16 =
           _mm512_shuffle_epi8(_mm512_loadu_si512((__m512i *)ptr), byteflip);
@@ -30527,8 +32245,24 @@ simdutf_warn_unused size_t implementation::count_utf16be(
     }
   }
 
-  return count + scalar::utf16::count_code_points<endianness::BIG>(
-                     ptr, length - (ptr - input));
+  if (ptr == input + length) {
+    return count;
+  }
+  // fewer than 32 code units remain
+  const __mmask32 remaining =
+      _bzhi_u32(0xFFFFFFFF, uint32_t(length - (ptr - input)));
+  const __m512i utf16 =
+      _mm512_shuffle_epi8(_mm512_maskz_loadu_epi16(remaining, ptr), byteflip);
+  uint64_t not_high_surrogate = static_cast<uint64_t>(
+      _mm512_mask_cmpgt_epu16_mask(remaining, utf16, high) |
+      _mm512_mask_cmplt_epu16_mask(remaining, utf16, low));
+  return count + count_ones(not_high_surrogate);
+}
+
+simdutf_warn_unused size_t implementation::count_utf16be(
+    const char16_t *input, size_t length) const noexcept {
+  return aligned_split::sum<count_utf16be_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF16
 
@@ -30591,8 +32325,15 @@ implementation::count_utf8(const char *input, size_t length) const noexcept {
 
   answer -= _mm512_reduce_add_epi64(unrolled_popcount);
 
-  return answer + scalar::utf8::count_code_points(
-                      reinterpret_cast<const char *>(str + i), length - i);
+  if (i == length) {
+    return answer;
+  }
+  // fewer than 64 bytes remain
+  const __mmask64 remaining = _bzhi_u64(~0ULL, (unsigned int)(length - i));
+  const __m512i more_input = _mm512_maskz_loadu_epi8(remaining, str + i);
+  const uint64_t continuation_bitmask = static_cast<uint64_t>(
+      _mm512_mask_cmple_epi8_mask(remaining, more_input, continuation));
+  return answer + (length - i) - count_ones(continuation_bitmask);
 }
 
 #endif // SIMDUTF_FEATURE_UTF8
@@ -30605,14 +32346,26 @@ simdutf_warn_unused size_t implementation::latin1_length_from_utf8(
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
+simdutf_really_inline size_t utf8_length_from_utf16le_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return icelake_utf8_length_from_utf16<endianness::LITTLE>(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf8_length_from_utf16le(
     const char16_t *input, size_t length) const noexcept {
-  return icelake_utf8_length_from_utf16<endianness::LITTLE>(input, length);
+  return aligned_split::sum<utf8_length_from_utf16le_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+
+simdutf_really_inline size_t utf8_length_from_utf16be_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return icelake_utf8_length_from_utf16<endianness::BIG>(input, length);
 }
 
 simdutf_warn_unused size_t implementation::utf8_length_from_utf16be(
     const char16_t *input, size_t length) const noexcept {
-  return icelake_utf8_length_from_utf16<endianness::BIG>(input, length);
+  return aligned_split::sum<utf8_length_from_utf16be_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 
@@ -30629,8 +32382,8 @@ simdutf_warn_unused size_t implementation::utf32_length_from_utf16be(
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
-simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
-    const char *input, size_t length) const noexcept {
+simdutf_really_inline size_t
+utf8_length_from_latin1_unsplit(const char *input, size_t length) noexcept {
   const uint8_t *str = reinterpret_cast<const uint8_t *>(input);
   size_t answer = length / sizeof(__m512i) * sizeof(__m512i);
   size_t i = 0;
@@ -30702,14 +32455,25 @@ simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
       answer += count_ones(non_ascii);
     }
   }
-  return answer + scalar::latin1::utf8_length_from_latin1(
-                      reinterpret_cast<const char *>(str + i), length - i);
+  if (i == length) {
+    return answer;
+  }
+  // fewer than 64 bytes remain
+  const __mmask64 remaining = _bzhi_u64(~0ULL, (unsigned int)(length - i));
+  const __m512i latin = _mm512_maskz_loadu_epi8(remaining, str + i);
+  return answer + (length - i) + count_ones(_mm512_movepi8_mask(latin));
+}
+
+simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
+    const char *input, size_t length) const noexcept {
+  return aligned_split::sum<utf8_length_from_latin1_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
-simdutf_warn_unused size_t implementation::utf16_length_from_utf8(
-    const char *input, size_t length) const noexcept {
+simdutf_really_inline size_t
+utf16_length_from_utf8_unsplit(const char *input, size_t length) noexcept {
   size_t pos = 0;
 
   // UTF-16 char length based on the four most significant bits of UTF-8 bytes
@@ -30760,41 +32524,62 @@ simdutf_warn_unused size_t implementation::utf16_length_from_utf8(
     }
   }
 
-  size_t count = 0;
-
-  if (pos > 0) {
-    // don't waste time for short strings
-    if (iterations > 0) {
-      counters = _mm512_add_epi64(counters, _mm512_sad_epu8(local, zero));
-    }
-
-    const auto l0 = _mm512_extracti32x4_epi32(counters, 0);
-    const auto l1 = _mm512_extracti32x4_epi32(counters, 1);
-    const auto l2 = _mm512_extracti32x4_epi32(counters, 2);
-    const auto l3 = _mm512_extracti32x4_epi32(counters, 3);
-
-    const auto sum =
-        _mm_add_epi64(_mm_add_epi64(l0, l1), _mm_add_epi64(l2, l3));
-
-    count = uint64_t(_mm_extract_epi64(sum, 0)) +
-            uint64_t(_mm_extract_epi64(sum, 1));
+  if (pos < length) {
+    // fewer than 64 bytes remain: the masked-out bytes count for nothing
+    // (there were fewer than max_iterations iterations, so local cannot
+    // overflow)
+    const __mmask64 remaining = _bzhi_u64(~0ULL, (unsigned int)(length - pos));
+    const __m512i utf8 = _mm512_maskz_loadu_epi8(remaining, input + pos);
+    const auto t0 = _mm512_srli_epi32(utf8, 4);
+    const auto t1 = _mm512_and_si512(t0, _mm512_set1_epi8(0xf));
+    const auto t2 = _mm512_maskz_shuffle_epi8(remaining, char_length, t1);
+    local = _mm512_add_epi8(local, t2);
   }
+  counters = _mm512_add_epi64(counters, _mm512_sad_epu8(local, zero));
 
-  return count +
-         scalar::utf8::utf16_length_from_utf8(input + pos, length - pos);
+  const auto l0 = _mm512_extracti32x4_epi32(counters, 0);
+  const auto l1 = _mm512_extracti32x4_epi32(counters, 1);
+  const auto l2 = _mm512_extracti32x4_epi32(counters, 2);
+  const auto l3 = _mm512_extracti32x4_epi32(counters, 3);
+
+  const auto sum = _mm_add_epi64(_mm_add_epi64(l0, l1), _mm_add_epi64(l2, l3));
+
+  return uint64_t(_mm_extract_epi64(sum, 0)) +
+         uint64_t(_mm_extract_epi64(sum, 1));
 }
+
+simdutf_warn_unused size_t implementation::utf16_length_from_utf8(
+    const char *input, size_t length) const noexcept {
+  return aligned_split::sum<utf16_length_from_utf8_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+simdutf_really_inline result utf8_length_from_utf16le_with_replacement_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return icelake_utf8_length_from_utf16_with_replacement<endianness::LITTLE>(
+      input, length);
+}
+
 simdutf_warn_unused result
 implementation::utf8_length_from_utf16le_with_replacement(
     const char16_t *input, size_t length) const noexcept {
-  return icelake_utf8_length_from_utf16_with_replacement<endianness::LITTLE>(
+  return aligned_split::count_with_flag<
+      utf8_length_from_utf16le_with_replacement_unsplit>(
+      input, length,
+      aligned_split::utf16_head<endianness::LITTLE>(input, length));
+}
+
+simdutf_really_inline result utf8_length_from_utf16be_with_replacement_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return icelake_utf8_length_from_utf16_with_replacement<endianness::BIG>(
       input, length);
 }
 
 simdutf_warn_unused result
 implementation::utf8_length_from_utf16be_with_replacement(
     const char16_t *input, size_t length) const noexcept {
-  return icelake_utf8_length_from_utf16_with_replacement<endianness::BIG>(
-      input, length);
+  return aligned_split::count_with_flag<
+      utf8_length_from_utf16be_with_replacement_unsplit>(
+      input, length, aligned_split::utf16_head<endianness::BIG>(input, length));
 }
 
 simdutf_warn_unused size_t
@@ -30825,15 +32610,14 @@ simdutf_warn_unused size_t implementation::utf8_length_from_utf32(
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 #if SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
-simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
-    const char32_t *input, size_t length) const noexcept {
+simdutf_really_inline size_t
+utf16_length_from_utf32_unsplit(const char32_t *input, size_t length) noexcept {
   const char32_t *ptr = input;
   size_t count{0};
+  const __m512i v_0000_ffff = _mm512_set1_epi32((uint32_t)0x0000ffff);
 
   if (length >= 16) {
     const char32_t *end = input + length - 16;
-
-    const __m512i v_0000_ffff = _mm512_set1_epi32((uint32_t)0x0000ffff);
 
     while (ptr <= end) {
       __m512i utf32 = _mm512_loadu_si512((const __m512i *)ptr);
@@ -30845,8 +32629,23 @@ simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
     }
   }
 
-  return count +
-         scalar::utf32::utf16_length_from_utf32(ptr, length - (ptr - input));
+  // fewer than 16 code points remain
+  const size_t remaining_count = length - (ptr - input);
+  if (remaining_count == 0) {
+    return count;
+  }
+  const __mmask16 remaining =
+      __mmask16(_bzhi_u32(0xFFFF, uint32_t(remaining_count)));
+  const __m512i utf32 = _mm512_maskz_loadu_epi32(remaining, ptr);
+  const __mmask16 surrogates_bitmask =
+      _mm512_mask_cmpgt_epu32_mask(remaining, utf32, v_0000_ffff);
+  return count + remaining_count + count_ones(surrogates_bitmask);
+}
+
+simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
+    const char32_t *input, size_t length) const noexcept {
+  return aligned_split::sum<utf16_length_from_utf32_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
@@ -31035,6 +32834,9 @@ SIMDUTF_UNTARGET_REGION
                         // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105593
 SIMDUTF_POP_DISABLE_WARNINGS
 #endif // end of workaround
+
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() (void)0
 /* end file src\simdutf\icelake\end.h */
 /* end file src\icelake\implementation.cpp */
 #endif
@@ -31057,6 +32859,13 @@ SIMDUTF_TARGET_HASWELL
 SIMDUTF_DISABLE_GCC_WARNING(-Wmaybe-uninitialized)
 // clang-format on
 #endif // end of workaround
+
+// GCC (since GCC 10, with -fipa-ra) may omit vzeroupper before calling the
+// scalar routines, which are compiled for the baseline target and use legacy
+// SSE instructions. Calling them with dirty upper YMM/ZMM state is very slow
+// on some Intel processors, so we clear the upper state explicitly.
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() _mm256_zeroupper()
 /* end file src\simdutf\haswell\begin.h */
 
 namespace simdutf {
@@ -31067,13 +32876,11 @@ namespace {
 #endif
 using namespace simd;
 
-#if SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||                \
-    SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline bool is_ascii(const simd8x64<uint8_t> &input) {
   return input.reduce_or().is_ascii();
 }
-#endif // SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||
-       // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline simd8<bool>
@@ -31462,7 +33269,7 @@ size_t convert_masked_utf8_to_utf16(const char *input,
   const __m128i in = _mm_loadu_si128((__m128i *)input);
   const uint16_t input_utf8_end_of_code_point_mask =
       utf8_end_of_code_point_mask & 0xfff;
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process the data in chunks of 12 bytes.
     __m256i ascii = _mm256_cvtepu8_epi16(in);
     if (big_endian) {
@@ -31659,7 +33466,7 @@ size_t convert_masked_utf8_to_utf32(const char *input,
   const __m128i in = _mm_loadu_si128((__m128i *)input);
   const uint16_t input_utf8_end_of_code_point_mask =
       utf8_end_of_code_point_mask & 0xfff;
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process the data in chunks of 12 bytes.
     _mm256_storeu_si256(reinterpret_cast<__m256i *>(utf32_output),
                         _mm256_cvtepu8_epi32(in));
@@ -33550,65 +35357,29 @@ avx2_convert_utf32_to_utf16_with_errors(const char32_t *buf, size_t len,
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\haswell\avx2_convert_utf8_to_latin1.cpp */
-// depends on "tables/utf8_to_utf16_tables.h"
+// depends on "tables/utf8_to_latin1_tables.h"
 
-// Convert up to 12 bytes from utf8 to latin1 using a mask indicating the
-// end of the code points. Only the least significant 12 bits of the mask
-// are accessed.
-// It returns how many bytes were consumed (up to 12).
-size_t convert_masked_utf8_to_latin1(const char *input,
-                                     uint64_t utf8_end_of_code_point_mask,
-                                     char *&latin1_output) {
-  // we use an approach where we try to process up to 12 input bytes.
-  // Why 12 input bytes and not 16? Because we are concerned with the size of
-  // the lookup tables. Also 12 is nicely divisible by two and three.
-  //
-  //
-  // Optimization note: our main path below is load-latency dependent. Thus it
-  // is maybe beneficial to have fast paths that depend on branch prediction but
-  // have less latency. This results in more instructions but, potentially, also
-  // higher speeds.
-  //
-  const __m128i in = _mm_loadu_si128((__m128i *)input);
-
-  const uint16_t input_utf8_end_of_code_point_mask =
-      utf8_end_of_code_point_mask &
-      0xfff; // we are only processing 12 bytes in case it is not all ASCII
-
-  if (utf8_end_of_code_point_mask == 0xfff) {
-    // We process the data in chunks of 12 bytes.
-    _mm_storeu_si128(reinterpret_cast<__m128i *>(latin1_output), in);
-    latin1_output += 12; // We wrote 12 characters.
-    return 12;           // We consumed 1 bytes.
-  }
-  /// We do not have a fast path available, so we fallback.
-  const uint8_t idx =
-      tables::utf8_to_utf16::utf8bigindex[input_utf8_end_of_code_point_mask][0];
-  const uint8_t consumed =
-      tables::utf8_to_utf16::utf8bigindex[input_utf8_end_of_code_point_mask][1];
-  // this indicates an invalid input:
-  if (idx >= 64) {
-    return consumed;
-  }
-  // Here we should have (idx < 64), if not, there is a bug in the validation or
-  // elsewhere. SIX (6) input code-code units this is a relatively easy scenario
-  // we process SIX (6) input code-code units. The max length in bytes of six
-  // code code units spanning between 1 and 2 bytes each is 12 bytes. On
-  // processors where pdep/pext is fast, we might be able to use a small lookup
-  // table.
-  const __m128i sh =
-      _mm_loadu_si128((const __m128i *)tables::utf8_to_utf16::shufutf8[idx]);
-  const __m128i perm = _mm_shuffle_epi8(in, sh);
-  const __m128i ascii = _mm_and_si128(perm, _mm_set1_epi16(0x7f));
-  const __m128i highbyte = _mm_and_si128(perm, _mm_set1_epi16(0x1f00));
-  __m128i composed = _mm_or_si128(ascii, _mm_srli_epi16(highbyte, 2));
-  const __m128i latin1_packed = _mm_packus_epi16(composed, composed);
-  // writing 8 bytes even though we only care about the first 6 bytes.
-  // performance note: it would be faster to use _mm_storeu_si128, we should
-  // investigate.
-  _mm_storel_epi64((__m128i *)latin1_output, latin1_packed);
-  latin1_output += 6; // We wrote 6 bytes.
-  return consumed;
+simdutf_really_inline size_t convert_1_2_byte_utf8_to_latin1_16(
+    const char *input, uint16_t leading_mask, char *latin1_output) {
+  const __m128i in = _mm_loadu_si128(reinterpret_cast<const __m128i *>(input));
+  const __m128i next =
+      _mm_loadu_si128(reinterpret_cast<const __m128i *>(input + 1));
+  const __m128i combined = _mm_or_si128(
+      _mm_and_si128(_mm_slli_epi16(in, 6), _mm_set1_epi8(char(0xc0))),
+      _mm_and_si128(next, _mm_set1_epi8(0x3f)));
+  const __m128i value =
+      _mm_blendv_epi8(in, combined, _mm_and_si128(in, _mm_add_epi8(in, in)));
+  const uint8_t lo = uint8_t(leading_mask);
+  const uint8_t hi = uint8_t(leading_mask >> 8);
+  const __m128i shuffle = _mm_set_epi64x(
+      int64_t(tables::utf8_to_latin1::pack_8[hi] + 0x0808080808080808),
+      int64_t(tables::utf8_to_latin1::pack_8[lo]));
+  const __m128i packed = _mm_shuffle_epi8(value, shuffle);
+  const size_t lo_count = count_ones(lo);
+  _mm_storel_epi64(reinterpret_cast<__m128i *>(latin1_output), packed);
+  _mm_storel_epi64(reinterpret_cast<__m128i *>(latin1_output + lo_count),
+                   _mm_unpackhi_epi64(packed, packed));
+  return lo_count + count_ones(hi);
 }
 /* end file src\haswell\avx2_convert_utf8_to_latin1.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
@@ -33669,6 +35440,32 @@ simdutf_really_inline __m256i lookup_pshufb_improved(const __m256i input) {
 
   result = _mm256_shuffle_epi8(shift_LUT, result);
   return _mm256_add_epi8(result, input);
+}
+
+simdutf_really_inline __m128i load_12_bytes(const uint8_t *input) {
+  __m128i value = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(input));
+  uint32_t tail;
+  std::memcpy(&tail, input + 8, sizeof(tail));
+  return _mm_insert_epi32(value, int(tail), 2);
+}
+
+// Encodes exactly 12 input bytes into 16 output bytes, without reading
+// past input + 12.
+template <bool base64_url>
+simdutf_never_inline void encode_base64_12(uint8_t *output,
+                                           const uint8_t *input) {
+  const __m128i shuf =
+      _mm_set_epi8(10, 11, 9, 10, 7, 8, 6, 7, 4, 5, 3, 4, 1, 2, 0, 1);
+  const __m128i in = _mm_shuffle_epi8(load_12_bytes(input), shuf);
+  const __m256i in256 = _mm256_castsi128_si256(in);
+  const __m256i t0 = _mm256_and_si256(in256, _mm256_set1_epi32(0x0fc0fc00));
+  const __m256i t1 = _mm256_mulhi_epu16(t0, _mm256_set1_epi32(0x04000040));
+  const __m256i t2 = _mm256_and_si256(in256, _mm256_set1_epi32(0x003f03f0));
+  const __m256i t3 = _mm256_mullo_epi16(t2, _mm256_set1_epi32(0x01000010));
+  const __m256i encoded =
+      lookup_pshufb_improved<base64_url>(_mm256_or_si256(t1, t3));
+  _mm_storeu_si128(reinterpret_cast<__m128i *>(output),
+                   _mm256_castsi256_si128(encoded));
 }
 
 simdutf_really_inline __m128i insert_line_feed16(__m128i input, int K) {
@@ -33900,17 +35697,23 @@ avx2_encode_base64_impl(char *dst, const char *src, size_t srclen,
       out += 128;
     }
   }
-  for (; i + 28 <= srclen; i += 24) {
+  // The high half is loaded 4 bytes early so that we never read past
+  // input + i + 24: its shuffle indices are offset by 4.
+  const __m256i shuf_hi_shifted =
+      _mm256_set_epi8(14, 15, 13, 14, 11, 12, 10, 11, 8, 9, 7, 8, 5, 6, 4, 5,
+
+                      10, 11, 9, 10, 7, 8, 6, 7, 4, 5, 3, 4, 1, 2, 0, 1);
+  for (; i + 24 <= srclen; i += 24) {
     // lo = [xxxx|DDDC|CCBB|BAAA]
-    // hi = [xxxx|HHHG|GGFF|FEEE]
+    // hi = [HHHG|GGFF|FEEE|xxxx]
     const __m128i lo =
         _mm_loadu_si128(reinterpret_cast<const __m128i *>(input + i));
     const __m128i hi =
-        _mm_loadu_si128(reinterpret_cast<const __m128i *>(input + i + 4 * 3));
+        _mm_loadu_si128(reinterpret_cast<const __m128i *>(input + i + 8));
 
     // bytes from groups A, B and C are needed in separate 32-bit lanes
     // in = [0HHH|0GGG|0FFF|0EEE[0DDD|0CCC|0BBB|0AAA]
-    __m256i in = _mm256_shuffle_epi8(_mm256_set_m128i(hi, lo), shuf);
+    __m256i in = _mm256_shuffle_epi8(_mm256_set_m128i(hi, lo), shuf_hi_shifted);
 
     // this part is well commented in encode.sse.cpp
 
@@ -33960,6 +35763,13 @@ avx2_encode_base64_impl(char *dst, const char *src, size_t srclen,
                           lookup_pshufb_improved<isbase64url>(indices));
 
       out += 32;
+    }
+  }
+  if constexpr (!use_lines) {
+    if (i + 12 <= srclen) {
+      encode_base64_12<isbase64url>(out, input + i);
+      i += 12;
+      out += 16;
     }
   }
   return ((char *)out - (char *)dst) +
@@ -34086,6 +35896,15 @@ public:
 
     chunks[0] = _mm256_packus_epi16(m1p, m2p);
     chunks[1] = _mm256_packus_epi16(m3p, m4p);
+  }
+
+  simdutf_really_inline uint64_t equal_sign_mask() const {
+    const __m256i equal = _mm256_set1_epi8('=');
+    const uint64_t m0 =
+        uint32_t(_mm256_movemask_epi8(_mm256_cmpeq_epi8(chunks[0], equal)));
+    const uint64_t m1 =
+        uint32_t(_mm256_movemask_epi8(_mm256_cmpeq_epi8(chunks[1], equal)));
+    return m0 | (m1 << 32);
   }
 
   simdutf_really_inline void copy_block(char *output) {
@@ -34322,24 +36141,87 @@ public:
   }
 };
 
+// One bit per byte of the 32 bytes at p: set if the byte is > 0x20 (signed,
+// like the scalar code). spaces holds 0x20 in every byte.
+simdutf_really_inline uint32_t avx2_above_space_mask(const char *p,
+                                                     __m256i spaces) {
+  __m256i data = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(p));
+  return static_cast<uint32_t>(
+      _mm256_movemask_epi8(_mm256_cmpgt_epi8(data, spaces)));
+}
+
 simdutf_warn_unused size_t avx2_binary_length_from_base64(const char *input,
                                                           size_t length) {
+  // Inputs this long count four blocks per step in the vector domain.
+  constexpr size_t vector_count_threshold = 128;
+  // Inputs this long (well past what stays hot in L1 between calls) are
+  // first aligned to 32 bytes: an unaligned 32-byte load straddles two cache
+  // lines every other block, and once the data comes from L2 or beyond these
+  // split loads cost more than the counting.
+  constexpr size_t align_threshold = 1024;
+
   size_t count = 0;
   const char *ptr = input;
   const char *end = input + length;
 
-  __m256i spaces = _mm256_set1_epi8(0x20);
+  const __m256i spaces = _mm256_set1_epi8(0x20);
+
+  // The hint keeps the short-input path straight-line; it costs the long
+  // path one taken jump per call.
+  if (simdutf_unlikely(length >= vector_count_threshold)) {
+    if (length >= align_threshold) {
+      // Bytes up to the next 32-byte boundary, 0..31.
+      const size_t head = (32 - (reinterpret_cast<uintptr_t>(ptr) & 31)) & 31;
+      if (head != 0) {
+        count += count_ones(avx2_above_space_mask(ptr, spaces) &
+                            ((uint32_t(1) << head) - 1));
+        ptr += head;
+      }
+    }
+    // Count four blocks per step; at least 128 bytes remain, so the loop
+    // runs at least once. Each compare yields 0 or -1 per byte; the sum of
+    // four is at least -4, so negating it gives per-byte counts of 0..4 that
+    // vpsadbw adds into 64-bit lanes. This replaces a vpmovmskb, a popcnt
+    // and an add per block.
+    const __m256i zero = _mm256_setzero_si256();
+    __m256i sums = zero;
+    do {
+      const __m256i *p = reinterpret_cast<const __m256i *>(ptr);
+      __m256i neg = _mm256_cmpgt_epi8(_mm256_loadu_si256(p), spaces);
+      neg = _mm256_add_epi8(
+          neg, _mm256_cmpgt_epi8(_mm256_loadu_si256(p + 1), spaces));
+      neg = _mm256_add_epi8(
+          neg, _mm256_cmpgt_epi8(_mm256_loadu_si256(p + 2), spaces));
+      neg = _mm256_add_epi8(
+          neg, _mm256_cmpgt_epi8(_mm256_loadu_si256(p + 3), spaces));
+      sums = _mm256_add_epi64(
+          sums, _mm256_sad_epu8(_mm256_sub_epi8(zero, neg), zero));
+      ptr += 128;
+    } while (size_t(end - ptr) >= 128);
+    const __m128i s = _mm_add_epi64(_mm256_castsi256_si128(sums),
+                                    _mm256_extracti128_si256(sums, 1));
+    count += size_t(_mm_cvtsi128_si64(s)) + size_t(_mm_extract_epi64(s, 1));
+  }
+
+  // Whole blocks left over: at most three after the loop above, or up to
+  // three for a short input.
   while (size_t(end - ptr) >= 32) {
-    __m256i data = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(ptr));
-    __m256i gt_space = _mm256_cmpgt_epi8(data, spaces);
-    uint32_t mask = static_cast<uint32_t>(_mm256_movemask_epi8(gt_space));
-    count += count_ones(mask);
+    count += count_ones(avx2_above_space_mask(ptr, spaces));
     ptr += 32;
   }
 
-  while (ptr < end) {
-    count += (*ptr > 0x20) ? 1 : 0;
-    ptr++;
+  if (ptr != end) {
+    if (length >= 32) {
+      // Fewer than 32 bytes remain: count them in the last 32 bytes of the
+      // input, which end at the same place.
+      const size_t rest = size_t(end - ptr);
+      count +=
+          count_ones(avx2_above_space_mask(end - 32, spaces) >> (32 - rest));
+    } else {
+      do {
+        count += (*ptr > 0x20) ? 1 : 0;
+      } while (++ptr != end);
+    }
   }
 
   size_t padding = 0;
@@ -34714,6 +36596,16 @@ struct utf8_checker {
     }
   }
 
+  // Checks a block that may overlap bytes already checked, given the register
+  // of input just before it. Each byte is checked against the same preceding
+  // bytes as before, so the overlapping bytes give the same result.
+  simdutf_really_inline void
+  check_overlapping_input(const simd8x64<uint8_t> &input,
+                          const simd8<uint8_t> prev_input) {
+    this->prev_input_block = prev_input;
+    this->check_next_input(input);
+  }
+
   // do not forget to call check_eof!
   simdutf_really_inline bool errors() const {
     return this->error.any_bits_set_anywhere();
@@ -34801,6 +36693,42 @@ namespace haswell {
 namespace {
 namespace utf8_validation {
 
+// Checks the bytes from idx on, after the last full block. When the bytes
+// before the window (the last 64 bytes of the input) fill a register, the
+// window is checked in place: the bytes that the last full block already
+// checked are checked again with the same preceding bytes, so they give the
+// same result. An ASCII tail cannot start or finish a multibyte character, so
+// it only needs check_eof(), which reports a character that the last full
+// block left incomplete. Shorter inputs copy the tail to the stack.
+template <class checker>
+simdutf_really_inline void check_remainder(checker &c, const uint8_t *input,
+                                           size_t length, size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  constexpr size_t width = sizeof(simd::simd8<uint8_t>);
+  static_assert(block == 8 * sizeof(uint64_t), "one mask bit per byte");
+  if (length >= block + width) {
+    // The window starts at or before idx: buf_block_reader leaves 1 to 64
+    // bytes, so 0 <= idx - start < 64.
+    const size_t start = length - block;
+    const simd::simd8x64<uint8_t> in(input + start);
+    // Bit i is set if byte start + i is not ASCII, so the bytes from idx on
+    // are the top length - idx bits. is_ascii() goes first because GCC, up
+    // to at least GCC 17, builds gteq_unsigned(0x80) from min and compare
+    // instead of one movemask, which costs ASCII tails about 0.5 ns.
+    if (!in.is_ascii() && (in.gteq_unsigned(0x80) >> (idx - start)) != 0) {
+      c.check_overlapping_input(in,
+                                simd::simd8<uint8_t>(input + start - width));
+    }
+  } else if (idx != length) {
+    // Only an empty input leaves no bytes. Its pointer may be null, and
+    // memcpy from a null pointer is undefined.
+    uint8_t buffer[block]{};
+    std::memcpy(buffer, input + idx, length - idx);
+    c.check_next_input(simd::simd8x64<uint8_t>(buffer));
+  }
+  c.check_eof();
+}
+
 /**
  * Validates that the string is actual UTF-8.
  */
@@ -34808,17 +36736,19 @@ template <class checker>
 bool generic_validate_utf8(const uint8_t *input, size_t length) {
   checker c{};
   buf_block_reader<64> reader(input, length);
+  size_t next_check = 1024;
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
-    c.check_next_input(in);
+    if (!c.check_next_input(in) &&
+        simdutf_unlikely(reader.block_index() >= next_check)) {
+      if (c.errors()) {
+        return false;
+      }
+      next_check = reader.block_index() + 1024;
+    }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   return !c.errors();
 }
 
@@ -34827,6 +36757,7 @@ bool generic_validate_utf8(const char *input, size_t length) {
       reinterpret_cast<const uint8_t *>(input), length);
 }
 
+#if SIMDUTF_FEATURE_UTF8
 /**
  * Validates that the string is actual UTF-8 and stops on errors.
  */
@@ -34842,6 +36773,7 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
       if (count != 0) {
         count--;
       } // Sometimes the error is only detected in the next chunk
+      SIMDUTF_VZEROUPPER();
       result res = scalar::utf8::rewind_and_validate_with_errors(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -34851,16 +36783,12 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
     reader.advance();
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   if (c.errors()) {
     if (count != 0) {
       count--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -34890,6 +36818,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
     simd::simd8x64<uint8_t> in(reader.full_block());
     block_counts last_counts = c.check_next_input_with_counts(in);
     if (c.errors()) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -34909,6 +36838,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   reader.advance();
   c.check_eof();
   if (c.errors()) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -34923,11 +36853,12 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   }
 }
 
-simdutf_really_inline utf8_result
+simdutf_unused simdutf_really_inline utf8_result
 generic_validate_utf8_with_counts(const char *input, size_t length) {
   return generic_validate_utf8_with_counts<utf8_segmenter>(
       reinterpret_cast<const uint8_t *>(input), length);
 }
+#endif // SIMDUTF_FEATURE_UTF8
 
 } // namespace utf8_validation
 } // unnamed namespace
@@ -34943,12 +36874,58 @@ namespace haswell {
 namespace {
 namespace ascii_validation {
 
+template <typename T> simdutf_really_inline T load_bytes_as(const uint8_t *p) {
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
+// Returns true if the n bytes at p are all ASCII, reading only those bytes.
+// The validators use it on the last, partial block instead of copying that
+// block to the stack, which would stall the vector load of the copy.
+simdutf_really_inline bool tail_is_ascii(const uint8_t *p, size_t n) {
+  uint64_t acc = 0;
+  if (n >= 16) {
+    for (size_t i = 0; i + 16 < n; i += 16) {
+      acc |=
+          load_bytes_as<uint64_t>(p + i) | load_bytes_as<uint64_t>(p + i + 8);
+    }
+    acc |= load_bytes_as<uint64_t>(p + n - 16) |
+           load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 8) {
+    acc = load_bytes_as<uint64_t>(p) | load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 4) {
+    acc = load_bytes_as<uint32_t>(p) | load_bytes_as<uint32_t>(p + n - 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      acc |= p[i];
+    }
+  }
+  return (acc & 0x8080808080808080) == 0;
+}
+
+// Like tail_is_ascii(buf + idx, len - idx), for the remainder that
+// buf_block_reader leaves at idx (1 to 64 bytes, unless len is 0). The caller
+// must already know that the bytes before idx are ASCII. Inputs of at least
+// one block are checked with one load of their last block instead, which
+// overlaps bytes that were already checked: a non-ASCII byte there can only be
+// at or after idx.
+simdutf_really_inline bool remainder_is_ascii(const uint8_t *buf, size_t len,
+                                              size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  if (len >= block) {
+    return simd::simd8x64<uint8_t>(buf + len - block).is_ascii();
+  }
+  return tail_is_ascii(buf + idx, len - idx);
+}
+
 result generic_validate_ascii_with_errors(const char *input, size_t length) {
   buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
   size_t count{0};
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
     if (!in.is_ascii()) {
+      SIMDUTF_VZEROUPPER();
       result res = scalar::ascii::validate_with_errors(
           reinterpret_cast<const char *>(input + count), length - count);
       return result(res.error, count + res.count);
@@ -34957,16 +36934,14 @@ result generic_validate_ascii_with_errors(const char *input, size_t length) {
 
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  if (!in.is_ascii()) {
-    result res = scalar::ascii::validate_with_errors(
-        reinterpret_cast<const char *>(input + count), length - count);
-    return result(res.error, count + res.count);
-  } else {
+  if (remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                         reader.block_index())) {
     return result(error_code::SUCCESS, length);
   }
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::ascii::validate_with_errors(
+      reinterpret_cast<const char *>(input + count), length - count);
+  return result(res.error, count + res.count);
 }
 
 bool generic_validate_ascii(const char *input, size_t length) {
@@ -34978,10 +36953,8 @@ bool generic_validate_ascii(const char *input, size_t length) {
     }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  return in.is_ascii();
+  return remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                            reader.block_index());
 }
 
 } // namespace ascii_validation
@@ -34993,82 +36966,6 @@ bool generic_validate_ascii(const char *input, size_t length) {
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
   // transcoding from UTF-8 to UTF-16
-/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
-namespace simdutf {
-namespace haswell {
-namespace {
-namespace utf8_to_utf16 {
-
-using namespace simd;
-
-template <endianness endian>
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char16_t *utf16_output) noexcept {
-  // The implementation is not specific to haswell and should be moved to the
-  // generic directory.
-  size_t pos = 0;
-  char16_t *start{utf16_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    // this loop could be unrolled further. For example, we could process the
-    // mask far more than 64 bytes.
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf16<endian>(utf16_output);
-      utf16_output += 64;
-      pos += 64;
-    } else {
-      // Slow path. We hope that the compiler will recognize that this is a slow
-      // path. Anything that is not a continuation mask is a 'leading byte',
-      // that is, the start of a new code point.
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      // The *start* of code points is not so useful, rather, we want the *end*
-      // of code points.
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times when using solely
-      // the slow/regular path, and at least four times if there are fast paths.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        //
-        // Thus we may allow convert_masked_utf8_to_utf16 to process
-        // more bytes at a time under a fast-path mode where 16 bytes
-        // are consumed at once (e.g., when encountering ASCII).
-        size_t consumed = convert_masked_utf8_to_utf16<endian>(
-            input + pos, utf8_end_of_code_point_mask, utf16_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
-    }
-  }
-  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
-      input + pos, size - pos, utf16_output);
-  return utf16_output - start;
-}
-
-} // namespace utf8_to_utf16
-} // unnamed namespace
-} // namespace haswell
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8_to_utf16\utf8_to_utf16.h */
 namespace simdutf {
 namespace haswell {
@@ -35198,8 +37095,46 @@ struct validating_transcoder {
   }
 
   template <endianness endian>
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char16_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf16<endian>(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf16<endian>(output + (pos - start) -
+                                       (pos - (size - 64)));
+    return size - start;
+  }
+
+  template <endianness endian>
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert<endian>(in, size, utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -35213,7 +37148,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -35222,6 +37157,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf16<endian>(utf16_output);
         utf16_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -35240,7 +37178,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -35274,20 +37212,29 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany = scalar::utf8_to_utf16::convert<endian>(
-          in + pos, size - pos, utf16_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf16_output += howmany;
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return utf16_output - start;
     }
-    return utf16_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany = scalar::utf8_to_utf16::convert<endian>(
+        in + pos, size - pos, utf16_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf16_output + howmany - start;
   }
 
   template <endianness endian>
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert_with_errors<endian>(in, size,
+                                                                utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -35301,7 +37248,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -35332,6 +37279,7 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res =
               scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
                   pos, in + pos, size - pos, utf16_output);
@@ -35366,30 +37314,25 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf16_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
+        pos, in + pos, size - pos, utf16_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf16_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf16_output += res.count;
     return result(error_code::SUCCESS, utf16_output - start);
   }
 
@@ -35403,6 +37346,89 @@ struct validating_transcoder {
 } // namespace haswell
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf16\utf8_to_utf16.h */
+/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
+namespace simdutf {
+namespace haswell {
+namespace {
+namespace utf8_to_utf16 {
+
+using namespace simd;
+
+template <endianness endian>
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char16_t *utf16_output) noexcept {
+  // The implementation is not specific to haswell and should be moved to the
+  // generic directory.
+  size_t pos = 0;
+  char16_t *start{utf16_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    // this loop could be unrolled further. For example, we could process the
+    // mask far more than 64 bytes.
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf16<endian>(utf16_output);
+      utf16_output += 64;
+      pos += 64;
+    } else {
+      // Slow path. We hope that the compiler will recognize that this is a slow
+      // path. Anything that is not a continuation mask is a 'leading byte',
+      // that is, the start of a new code point.
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      // The *start* of code points is not so useful, rather, we want the *end*
+      // of code points.
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      // We process in blocks of up to 12 bytes except possibly
+      // for fast paths which may process up to 16 bytes. For the
+      // slow path to work, we should have at least 12 input bytes left.
+      size_t max_starting_point = (pos + 64) - 12;
+      // Next loop is going to run at least five times when using solely
+      // the slow/regular path, and at least four times if there are fast paths.
+      while (pos < max_starting_point) {
+        // Performance note: our ability to compute 'consumed' and
+        // then shift and recompute is critical. If there is a
+        // latency of, say, 4 cycles on getting 'consumed', then
+        // the inner loop might have a total latency of about 6 cycles.
+        // Yet we process between 6 to 12 inputs bytes, thus we get
+        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
+        // for this section of the code. Hence, there is a limit
+        // to how much we can further increase this latency before
+        // it seriously harms performance.
+        //
+        // Thus we may allow convert_masked_utf8_to_utf16 to process
+        // more bytes at a time under a fast-path mode where 16 bytes
+        // are consumed at once (e.g., when encountering ASCII).
+        size_t consumed = convert_masked_utf8_to_utf16<endian>(
+            input + pos, utf8_end_of_code_point_mask, utf16_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+      // At this point there may remain between 0 and 12 bytes in the
+      // 64-byte block. These bytes will be processed again. So we have an
+      // 80% efficiency (in the worst case). In practice we expect an
+      // 85% to 90% efficiency.
+    }
+  }
+  const size_t ascii = validating_transcoder::convert_ascii_tail<endian>(
+      input, pos, size, utf16_output);
+  pos += ascii;
+  utf16_output += ascii;
+  if (pos == size) {
+    return utf16_output - start;
+  }
+  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
+      input + pos, size - pos, utf16_output);
+  return utf16_output - start;
+}
+
+} // namespace utf8_to_utf16
+} // unnamed namespace
+} // namespace haswell
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8\utf16_length_from_utf8_bytemask.h */
 namespace simdutf {
 namespace haswell {
@@ -35501,50 +37527,6 @@ simdutf_really_inline size_t convert_with_replacement_via(
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
   // transcoding from UTF-8 to UTF-32
-/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
-namespace simdutf {
-namespace haswell {
-namespace {
-namespace utf8_to_utf32 {
-
-using namespace simd;
-
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char32_t *utf32_output) noexcept {
-  size_t pos = 0;
-  char32_t *start{utf32_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf32(utf32_output);
-      utf32_output += 64;
-      pos += 64;
-    } else {
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      size_t max_starting_point = (pos + 64) - 12;
-      while (pos < max_starting_point) {
-        size_t consumed = convert_masked_utf8_to_utf32(
-            input + pos, utf8_end_of_code_point_mask, utf32_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-    }
-  }
-  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
-                                                       utf32_output);
-  return utf32_output - start;
-}
-
-} // namespace utf8_to_utf32
-} // unnamed namespace
-} // namespace haswell
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 /* begin file src\generic\utf8_to_utf32\utf8_to_utf32.h */
 namespace simdutf {
 namespace haswell {
@@ -35673,22 +37655,58 @@ struct validating_transcoder {
     this->error |= check_multibyte_lengths(input, prev_input, sc);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char32_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf32(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf32(output + (pos - start) - (pos - (size - 64)));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 words when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
-    // back from the end counting 16 leading bytes, to give us a good margin.
+    // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
     size_t margin = size;
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -35697,6 +37715,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf32(utf32_output);
         utf32_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -35715,7 +37736,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // we have an error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -35749,25 +37770,32 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf32_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return utf32_output - start;
     }
-    return utf32_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf32_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert_with_errors(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -35775,7 +37803,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -35803,6 +37831,7 @@ struct validating_transcoder {
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
         if (errors() || (utf8_continuation_mask & 1)) {
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, utf32_output);
           res.count += pos;
@@ -35836,22 +37865,24 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf32_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, utf32_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf32_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf32_output += res.count;
     return result(error_code::SUCCESS, utf32_output - start);
   }
 
@@ -35865,6 +37896,57 @@ struct validating_transcoder {
 } // namespace haswell
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf32\utf8_to_utf32.h */
+/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
+namespace simdutf {
+namespace haswell {
+namespace {
+namespace utf8_to_utf32 {
+
+using namespace simd;
+
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char32_t *utf32_output) noexcept {
+  size_t pos = 0;
+  char32_t *start{utf32_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf32(utf32_output);
+      utf32_output += 64;
+      pos += 64;
+    } else {
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      size_t max_starting_point = (pos + 64) - 12;
+      while (pos < max_starting_point) {
+        size_t consumed = convert_masked_utf8_to_utf32(
+            input + pos, utf8_end_of_code_point_mask, utf32_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+    }
+  }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(input, pos, size, utf32_output);
+  pos += ascii;
+  utf32_output += ascii;
+  if (pos == size) {
+    return utf32_output - start;
+  }
+  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
+                                                       utf32_output);
+  return utf32_output - start;
+}
+
+} // namespace utf8_to_utf32
+} // unnamed namespace
+} // namespace haswell
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 /* begin file src\generic\utf32.h */
 #include <limits>
 
@@ -36015,7 +38097,8 @@ namespace utf8 {
 
 using namespace simd;
 
-simdutf_really_inline size_t count_code_points(const char *in, size_t size) {
+simdutf_unused simdutf_really_inline size_t count_code_points(const char *in,
+                                                              size_t size) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= size; pos += 64) {
@@ -36079,8 +38162,8 @@ count_code_points_bytemask(const char *in, size_t size) {
 }
 #endif // SIMDUTF_SIMD_HAS_BYTEMASK
 
-simdutf_really_inline size_t utf16_length_from_utf8(const char *in,
-                                                    size_t size) {
+simdutf_unused simdutf_really_inline size_t
+utf16_length_from_utf8(const char *in, size_t size) {
   size_t pos = 0;
   size_t count = 0;
   // This algorithm could no doubt be improved!
@@ -36444,13 +38527,19 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
 
-  while (input + simd16<uint16_t>::SIZE * 2 < end) {
+  // Each iteration gathers the high bytes of two registers into one byte
+  // register: N code units, one mask bit each.
+  constexpr size_t N = simd16<uint16_t>::SIZE;
+  static_assert(N == 16 || N == 32, "one mask bit per code unit");
+  using mask_t = std::conditional_t<N == 32, uint32_t, uint16_t>;
+  constexpr mask_t all = mask_t(~mask_t(0));
+
+  while (input + N <= end) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
     auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
+    auto in1 = simd16<uint16_t>(input + N / 2);
 
     // Function `utf16_gather_high_bytes` consumes two vectors of UTF-16
     // and yields a single vector having only higher bytes of characters.
@@ -36458,10 +38547,10 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
     // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
     const auto surrogates_wordmask = (in & v_f8) == v_d8;
-    const uint16_t surrogates_bitmask =
-        static_cast<uint16_t>(surrogates_wordmask.to_bitmask());
-    if (surrogates_bitmask == 0x0000) {
-      input += 16;
+    const mask_t surrogates_bitmask =
+        static_cast<mask_t>(surrogates_wordmask.to_bitmask());
+    if (surrogates_bitmask == 0) {
+      input += N;
     } else {
       // 2. We have some surrogates that have to be distinguished:
       //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
@@ -36471,36 +38560,36 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
       // V - non-surrogate code units
       //     V = not surrogates_wordmask
-      const uint16_t V = static_cast<uint16_t>(~surrogates_bitmask);
+      const mask_t V = static_cast<mask_t>(~surrogates_bitmask);
 
       // H - word-mask for high surrogates: the six highest bits are 0b1101'11
       const auto vH = (in & v_fc) == v_dc;
-      const uint16_t H = static_cast<uint16_t>(vH.to_bitmask());
+      const mask_t H = static_cast<mask_t>(vH.to_bitmask());
 
       // L - word mask for low surrogates
       //     L = not H and surrogates_wordmask
-      const uint16_t L = static_cast<uint16_t>(~H & surrogates_bitmask);
+      const mask_t L = static_cast<mask_t>(~H & surrogates_bitmask);
 
-      const uint16_t a = static_cast<uint16_t>(
+      const mask_t a = static_cast<mask_t>(
           L & (H >> 1)); // A low surrogate must be followed by high one.
                          // (A low surrogate placed in the 7th register's word
                          // is an exception we handle.)
-      const uint16_t b = static_cast<uint16_t>(
+      const mask_t b = static_cast<mask_t>(
           a << 1); // Just mark that the opinput - startite fact is hold,
                    // thanks to that we have only two masks for valid case.
-      const uint16_t c = static_cast<uint16_t>(
+      const mask_t c = static_cast<mask_t>(
           V | a | b); // Combine all the masks into the final one.
 
-      if (c == 0xffff) {
+      if (c == all) {
         // The whole input register contains valid UTF-16, i.e.,
         // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0x7fff) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
+        input += N;
+      } else if (c == all >> 1) {
+        // The N - 1 lower code units of the input register contain valid
+        // UTF-16. The last word may be either a low or high surrogate. In the
+        // next iteration we 1) check if the low surrogate is followed by a
+        // high one, 2) reject sole high surrogate.
+        input += N - 1;
       } else {
         return result(error_code::SURROGATE, input - start);
       }
@@ -36558,6 +38647,24 @@ namespace haswell {
 namespace {
 namespace utf8_to_latin1 {
 using namespace simd;
+
+simdutf_really_inline size_t convert_1_2_byte_utf8_block_to_latin1(
+    const char *in, uint64_t utf8_leading_mask, char *&latin1_output) {
+  size_t consumed = 64;
+  if (uint8_t(in[63]) >= 0xc0) {
+    utf8_leading_mask &= ~(uint64_t(1) << 63);
+    consumed = 63;
+  }
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in, uint16_t(utf8_leading_mask), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 16, uint16_t(utf8_leading_mask >> 16), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 32, uint16_t(utf8_leading_mask >> 32), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 48, uint16_t(utf8_leading_mask >> 48), latin1_output);
+  return consumed;
+}
 
 simdutf_really_inline simd8<uint8_t>
 check_special_cases(const simd8<uint8_t> input, const simd8<uint8_t> prev1) {
@@ -36666,14 +38773,51 @@ struct validating_transcoder {
     this->error |= check_special_cases(input, prev1);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store(reinterpret_cast<int8_t *>(output + (pos - start)));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store(reinterpret_cast<int8_t *>(output + (pos - start) -
+                                           (pos - (size - 64))));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert(in, size, latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 16 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -36682,8 +38826,8 @@ struct validating_transcoder {
       leading_byte += (int8_t(in[margin - 1]) >
                        -65); // twos complement of -65 is 1011 1111 ...
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
-    // leading byte.
+    // If the input is long enough, then we have that margin is the sixteenth
+    // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
       simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
@@ -36691,6 +38835,9 @@ struct validating_transcoder {
         input.store((int8_t *)latin1_output);
         latin1_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -36711,59 +38858,43 @@ struct validating_transcoder {
         uint64_t utf8_continuation_mask =
             input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                                // this case, we also have ASCII to account for.
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      latin1_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return latin1_output - start;
     }
-    return latin1_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return latin1_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert_with_errors(in, size,
+                                                         latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -36771,7 +38902,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -36801,62 +38932,35 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, latin1_output);
           res.count += pos;
           return res;
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, latin1_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, latin1_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        latin1_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    latin1_output += res.count;
     return result(error_code::SUCCESS, latin1_output - start);
   }
 
@@ -36881,19 +38985,18 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
                                            char *latin1_output) {
   size_t pos = 0;
   char *start{latin1_output};
-  // In the worst case, we have the haswell kernel which can cause an overflow
-  // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the last
-  // 16 bytes, and if the data is valid, then it is entirely safe because 16
-  // UTF-8 bytes generate much more than 8 bytes. However, you cannot generally
-  // assume that you have valid UTF-8 input, so we are going to go back from the
-  // end counting 8 leading bytes, to give us a good margin.
+  // The kernel can write up to 8 bytes past its output
+  // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the last
+  // 16 bytes, then it is entirely safe because 16 valid UTF-8 bytes generate
+  // at least 4 bytes. We go back from the end counting 8 leading bytes, which
+  // gives us a good margin.
   size_t leading_byte = 0;
   size_t margin = size;
   for (; margin > 0 && leading_byte < 8; margin--) {
     leading_byte += (int8_t(in[margin - 1]) >
                      -65); // twos complement of -65 is 1011 1111 ...
   }
-  // If the input is long enough, then we have that margin-1 is the eight last
+  // If the input is long enough, then we have that margin is the eighth last
   // leading byte.
   const size_t safety_margin = size - margin + 1; // to avoid overruns!
   while (pos + 64 + safety_margin <= size) {
@@ -36908,34 +39011,14 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
       uint64_t utf8_continuation_mask =
           input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                              // this case, we also have ASCII to account for.
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        size_t consumed = convert_masked_utf8_to_latin1(
-            in + pos, utf8_end_of_code_point_mask, latin1_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
+      pos += convert_1_2_byte_utf8_block_to_latin1(
+          in + pos, ~utf8_continuation_mask, latin1_output);
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(in, pos, size, latin1_output);
+  pos += ascii;
+  latin1_output += ascii;
   if (pos < size) {
     size_t howmany = scalar::utf8_to_latin1::convert_valid(in + pos, size - pos,
                                                            latin1_output);
@@ -37002,6 +39085,7 @@ simdutf_really_inline bool validate(const char32_t *input, size_t size) {
   return scalar::utf32::validate(input, end - input);
 }
 
+#if SIMDUTF_FEATURE_UTF32
 simdutf_really_inline result validate_with_errors(const char32_t *input,
                                                   size_t size) {
   if (simdutf_unlikely(size == 0)) {
@@ -37048,6 +39132,7 @@ simdutf_really_inline result validate_with_errors(const char32_t *input,
 
   return sr;
 }
+#endif // SIMDUTF_FEATURE_UTF32
 
 } // namespace utf32
 } // unnamed namespace
@@ -37107,7 +39192,10 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t equalsigns = ri.equalsigns;
   srclen = ri.srclen;
@@ -37120,11 +39208,11 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
   }
   const chartype *const srcinit = src;
   const char *const dstinit = dst;
-  const chartype *const srcend = src + srclen;
+  const chartype *srcend = src + srclen;
 
   constexpr size_t block_size = 6;
   static_assert(block_size >= 2, "block_size must be at least two");
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
   // A wide block store writes 4 bytes past its 48. That is safe when the next
   // store starts 48 bytes later. Pairs of clean blocks wide-store the first
@@ -37166,6 +39254,24 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER,
                 size_t(src - srcinit + error_offset), size_t(dst - dstinit)};
       }
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals = block64(src).equal_sign_mask();
+        if (equals != 0) {
+          const size_t offset = trailing_zeroes(equals);
+          equallocation = size_t(src - srcinit) + offset;
+          equalsigns = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += b.compress_block(badcharmask | (~uint64_t(0) << offset),
+                                        bufferptr);
+          break;
+        }
+      }
       src += 64;
       if (badcharmask != 0) {
         bufferptr += b.compress_block(badcharmask, bufferptr);
@@ -37190,6 +39296,22 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     }
   }
 
+  if (ignore_garbage && equalsigns == 0) {
+    const chartype *equal = src;
+    while (equal < srcend && *equal != '=') {
+      equal++;
+    }
+    if (equal < srcend) {
+      equallocation = size_t(equal - srcinit);
+      equalsigns = 1;
+      srclen = equallocation;
+      full_input_length = equallocation + 1;
+      if (srclen == 0) {
+        return {SUCCESS, full_input_length, 0};
+      }
+      srcend = equal;
+    }
+  }
   char *buffer_start = buffer;
   // Optimization note: if this is almost full, then it is worth our
   // time, otherwise, we should just decode directly.
@@ -37204,7 +39326,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
       }
-      bufferptr += (val <= 63);
+      bufferptr += (val <= 63 && scalar::base64::is_eight_byte(*src));
       src++;
     }
   }
@@ -37259,7 +39381,8 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
           src--;
         }
       } else {
-        while (to_base64[uint8_t(*(src - 1))] >= 64) {
+        while (!scalar::base64::is_eight_byte(*(src - 1)) ||
+               to_base64[uint8_t(*(src - 1))] >= 64) {
           src--;
         }
       }
@@ -37302,7 +39425,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 
 } // namespace base64
@@ -37401,6 +39524,440 @@ find(const char16_t *start, const char16_t *end, char16_t character) noexcept {
 /* end file src\generic\find.h */
 #endif // SIMDUTF_FEATURE_BASE64
 
+#if SIMDUTF_FEATURE_DETECT_ENCODING
+/* begin file src\haswell\avx2_detect_encodings.cpp */
+namespace simdutf {
+namespace haswell {
+namespace {
+namespace encoding_detection {
+
+struct utf16le_checker {
+  uint64_t error = 0;
+  uint64_t prev_high = 0;
+
+  template <bool overlapping = false>
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m256i v_fc = _mm256_set1_epi8(char(0xfc));
+    const __m256i v_d8 = _mm256_set1_epi8(char(0xd8));
+    const __m256i v_dc = _mm256_set1_epi8(char(0xdc));
+    const __m256i m0 = _mm256_and_si256(in.chunks[0], v_fc);
+    const __m256i m1 = _mm256_and_si256(in.chunks[1], v_fc);
+    const uint64_t odd = 0xaaaaaaaaaaaaaaaa;
+    const uint64_t high =
+        (uint64_t(uint32_t(_mm256_movemask_epi8(_mm256_cmpeq_epi8(m0, v_d8)))) |
+         (uint64_t(uint32_t(_mm256_movemask_epi8(_mm256_cmpeq_epi8(m1, v_d8))))
+          << 32)) &
+        odd;
+    const uint64_t low =
+        (uint64_t(uint32_t(_mm256_movemask_epi8(_mm256_cmpeq_epi8(m0, v_dc)))) |
+         (uint64_t(uint32_t(_mm256_movemask_epi8(_mm256_cmpeq_epi8(m1, v_dc))))
+          << 32)) &
+        odd;
+    const uint64_t carry = overlapping ? (low & 2) : prev_high;
+    error |= ((high << 2) | carry) ^ low;
+    prev_high = high >> 62;
+  }
+
+  simdutf_really_inline void check_ascii() {
+    error |= prev_high;
+    prev_high = 0;
+  }
+
+  simdutf_really_inline bool errors() const { return error != 0; }
+
+  simdutf_really_inline bool errors_at_eof() const {
+    return (error | prev_high) != 0;
+  }
+};
+
+struct utf32le_checker {
+  __m256i currentmax = _mm256_setzero_si256();
+  __m256i currentoffsetmax = _mm256_setzero_si256();
+
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m256i offset = _mm256_set1_epi32(int32_t(0xffff2000));
+    const __m256i w0 = in.chunks[0];
+    const __m256i w1 = in.chunks[1];
+    currentmax = _mm256_max_epu32(currentmax, _mm256_max_epu32(w0, w1));
+    currentoffsetmax = _mm256_max_epu32(
+        currentoffsetmax, _mm256_max_epu32(_mm256_add_epi32(w0, offset),
+                                           _mm256_add_epi32(w1, offset)));
+  }
+
+  simdutf_really_inline bool errors() const {
+    const __m256i standardmax = _mm256_set1_epi32(0x10ffff);
+    const __m256i standardoffsetmax = _mm256_set1_epi32(int32_t(0xfffff7ff));
+    const __m256i too_large = _mm256_xor_si256(
+        _mm256_max_epu32(currentmax, standardmax), standardmax);
+    const __m256i surrogate =
+        _mm256_xor_si256(_mm256_max_epu32(currentoffsetmax, standardoffsetmax),
+                         standardoffsetmax);
+    const __m256i any = _mm256_or_si256(too_large, surrogate);
+    return !_mm256_testz_si256(any, any);
+  }
+};
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace haswell
+} // namespace simdutf
+/* end file src\haswell\avx2_detect_encodings.cpp */
+/* begin file src\generic\detect_encodings.h */
+namespace simdutf {
+namespace haswell {
+namespace {
+namespace encoding_detection {
+
+struct checkers {
+  utf8_checker utf8{};
+  utf16le_checker utf16{};
+  utf32le_checker utf32{};
+
+  template <bool check_utf8, bool check_utf16, bool check_utf32>
+  simdutf_really_inline void check_block(const simd::simd8x64<uint8_t> &in) {
+    if constexpr (check_utf8) {
+      const bool ascii = utf8.check_next_input(in);
+      if constexpr (check_utf16) {
+        if (ascii) {
+          utf16.check_ascii();
+        } else {
+          utf16.check(in);
+        }
+      }
+    } else if constexpr (check_utf16) {
+      utf16.check(in);
+    }
+    if constexpr (check_utf32) {
+      utf32.check(in);
+    }
+  }
+
+  // Returns the subset of 'active' whose checks have not failed so far.
+  simdutf_really_inline int still_valid(int active) const {
+    if ((active & encoding_type::UTF8) && utf8.errors()) {
+      active &= ~encoding_type::UTF8;
+    }
+    if ((active & encoding_type::UTF16_LE) && utf16.errors()) {
+      active &= ~encoding_type::UTF16_LE;
+    }
+    if ((active & encoding_type::UTF32_LE) && utf32.errors()) {
+      active &= ~encoding_type::UTF32_LE;
+    }
+    return active;
+  }
+};
+
+// Copies 1 to 63 bytes with overlapping fixed-size copies, which compilers
+// inline, instead of a call to memcpy.
+simdutf_really_inline void copy_short(uint8_t *dst, const uint8_t *src,
+                                      size_t n) {
+  if (n >= 32) {
+    std::memcpy(dst, src, 32);
+    std::memcpy(dst + n - 32, src + n - 32, 32);
+  } else if (n >= 16) {
+    std::memcpy(dst, src, 16);
+    std::memcpy(dst + n - 16, src + n - 16, 16);
+  } else if (n >= 8) {
+    std::memcpy(dst, src, 8);
+    std::memcpy(dst + n - 8, src + n - 8, 8);
+  } else if (n >= 4) {
+    std::memcpy(dst, src, 4);
+    std::memcpy(dst + n - 4, src + n - 4, 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      dst[i] = src[i];
+    }
+  }
+}
+
+// How often check_blocks looks for encodings that have failed.
+constexpr size_t stride = 16 * 64;
+
+// Checks the full 64-byte blocks starting before 'end', from 'idx' on, for the
+// encodings in 'active' (the template parameters may include more). Every
+// 1024 bytes and at the end, it removes from 'active' the encodings that have
+// failed, and returns if there are any, so that the caller stops checking
+// them. Returns the index of the first block that was not checked.
+template <bool check_utf8, bool check_utf16, bool check_utf32>
+size_t check_blocks(checkers &c, const uint8_t *input, size_t idx, size_t end,
+                    int &active) {
+  while (true) {
+    const size_t stop = (end - idx > stride) ? idx + stride : end;
+    for (; idx < stop; idx += 64) {
+      const simd::simd8x64<uint8_t> in(input + idx);
+      c.check_block<check_utf8, check_utf16, check_utf32>(in);
+    }
+    const int valid = c.still_valid(active);
+    if (idx >= end || valid != active) {
+      active = valid;
+      return idx;
+    }
+  }
+}
+
+int detect_encodings(const char *input, size_t length) {
+  if (length % 2 == 1 && length < 1024) {
+    // Only UTF-8 is possible, and the input is too short for stopping early
+    // to pay off.
+    return utf8_validation::generic_validate_utf8(input, length)
+               ? encoding_type::UTF8
+               : 0;
+  }
+  // We check UTF-8, UTF-16LE and UTF-32LE in a single pass over the input.
+  // An encoding that has failed is no longer checked, and we stop as soon as
+  // all of them have failed.
+  int active = encoding_type::UTF8;
+  if (length % 2 == 0) {
+    active |= encoding_type::UTF16_LE;
+  }
+  if (length % 4 == 0) {
+    active |= encoding_type::UTF32_LE;
+  }
+  constexpr int utf8 = encoding_type::UTF8;
+  constexpr int utf16 = encoding_type::UTF16_LE;
+  constexpr int utf32 = encoding_type::UTF32_LE;
+
+  checkers c{};
+  const uint8_t *buf = reinterpret_cast<const uint8_t *>(input);
+  // Like buf_block_reader, we leave 1 to 64 bytes for the final block, unless
+  // the input is empty.
+  const size_t end = length < 64 ? 0 : length - 64;
+  size_t idx = 0;
+  while (idx < end) {
+    switch (active) {
+    case utf8 | utf16 | utf32:
+    // Valid UTF-8 that is also valid UTF-32LE is always valid UTF-16LE: a
+    // high byte 0xD8..0xDF in a UTF-16 code unit would be a UTF-8 lead byte
+    // followed by a continuation byte, and the UTF-32 value would then exceed
+    // 0x10FFFF. So we do not specialize for UTF-8 and UTF-32 without UTF-16.
+    case utf8 | utf32:
+      idx = check_blocks<true, true, true>(c, buf, idx, end, active);
+      break;
+    case utf8 | utf16:
+      idx = check_blocks<true, true, false>(c, buf, idx, end, active);
+      break;
+    case utf8:
+      if (idx != 0) {
+        // Only UTF-8 is left, without an error so far, and validate_utf8 is
+        // faster than our loop. The bytes before idx are valid UTF-8 except
+        // that they may end with an incomplete character (or a byte that
+        // cannot start one): validate_utf8 starts with that character.
+        const size_t start = scalar::utf8::trim_partial_utf8(input, idx);
+        return utf8_validation::generic_validate_utf8(input + start,
+                                                      length - start)
+                   ? utf8
+                   : 0;
+      }
+      // Odd length: we check the first 1024 bytes here, so that we stop early
+      // if the input is not UTF-8.
+      idx = check_blocks<true, false, false>(c, buf, idx,
+                                             detail::min(end, stride), active);
+      break;
+    case utf16 | utf32:
+      idx = check_blocks<false, true, true>(c, buf, idx, end, active);
+      break;
+    case utf16:
+      idx = check_blocks<false, true, false>(c, buf, idx, end, active);
+      break;
+    case utf32:
+      idx = check_blocks<false, false, true>(c, buf, idx, end, active);
+      break;
+    default:
+      // All three encodings have failed.
+      return 0;
+    }
+  }
+
+  // The last 1 to 64 bytes.
+  if (length < 64) {
+    // Short input: copy it to a block padded with zeros. A zero byte is valid
+    // in all three encodings, and a high surrogate followed by the padding is
+    // caught.
+    if (length != 0) {
+      uint8_t block[64]{};
+      copy_short(block, buf, length);
+      const simd::simd8x64<uint8_t> in(block);
+      c.check_block<true, true, true>(in);
+    }
+    c.utf8.check_eof();
+  } else {
+    // The last 64 bytes. They start at an even index if UTF-16LE is still
+    // active, and at a multiple of four if UTF-32LE is.
+    const size_t start = length - 64;
+    const simd::simd8x64<uint8_t> in(buf + start);
+    if (idx == start) {
+      // They form a full block that has not been checked.
+      if (active & utf8) {
+        c.utf8.check_next_input(in);
+        c.utf8.check_eof();
+      }
+      if (active & utf16) {
+        c.utf16.check(in);
+      }
+    } else {
+      // They overlap the bytes already checked.
+      if (active & utf8) {
+        // Same as validate_utf8, it also calls check_eof().
+        utf8_validation::check_remainder(c.utf8, buf, length, idx);
+      }
+      if (active & utf16) {
+        c.utf16.check<true>(in);
+      }
+    }
+    if (active & utf32) {
+      // Checking values again does not change the result.
+      c.utf32.check(in);
+    }
+  }
+
+  int out = 0;
+  if ((active & utf8) && !c.utf8.errors()) {
+    out |= utf8;
+  }
+  if ((active & utf16) && !c.utf16.errors_at_eof()) {
+    out |= utf16;
+  }
+  if ((active & utf32) && !c.utf32.errors()) {
+    out |= utf32;
+  }
+  return out;
+}
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace haswell
+} // namespace simdutf
+/* end file src\generic\detect_encodings.h */
+#endif // SIMDUTF_FEATURE_DETECT_ENCODING
+
+/* begin file src\generic\aligned_split.h */
+namespace simdutf {
+namespace haswell {
+namespace {
+namespace aligned_split {
+constexpr size_t min_bytes = 65536;
+
+template <typename T>
+simdutf_really_inline size_t head(const T *p, size_t len) {
+  if (len * sizeof(T) < min_bytes) {
+    return 0;
+  }
+  const size_t misalignment = reinterpret_cast<uintptr_t>(p) % 64;
+  if (misalignment == 0 || misalignment % sizeof(T) != 0) {
+    return 0;
+  }
+  return (64 - misalignment) / sizeof(T);
+}
+
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+template <typename T>
+simdutf_really_inline size_t utf8_head(const T *p, size_t len) {
+  size_t h = head(p, len);
+  if (h != 0) {
+    for (int i = 0; i < 3 && h < len && (uint8_t(p[h]) & 0xC0) == 0x80; i++) {
+      h++;
+    }
+  }
+  return h;
+}
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+
+#if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
+template <endianness big_endian>
+simdutf_really_inline size_t utf16_head(const char16_t *p, size_t len) {
+  size_t h = head(p, len);
+  if (h != 0 && h < len &&
+      scalar::utf16::is_high_surrogate<big_endian>(p[h - 1]) &&
+      scalar::utf16::is_low_surrogate<big_endian>(p[h])) {
+    h++;
+  }
+  return h;
+}
+#endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
+
+template <auto F, typename... Args>
+simdutf_never_inline auto out_of_line(Args... args) noexcept {
+  return F(args...);
+}
+
+template <auto F, typename T>
+simdutf_really_inline size_t sum(const T *p, size_t len, size_t h) {
+  const size_t first = h == 0 ? 0 : out_of_line<F>(p, h);
+  return first + F(p + h, len - h);
+}
+
+template <auto F, typename T>
+simdutf_really_inline bool all(const T *p, size_t len, size_t h) {
+  if (h != 0 && !out_of_line<F>(p, h)) {
+    return false;
+  }
+  return F(p + h, len - h);
+}
+
+template <auto F, typename T>
+simdutf_really_inline result first_error(const T *p, size_t len, size_t h) {
+  if (h != 0) {
+    const result first = out_of_line<F>(p, h);
+    if (first.error != error_code::SUCCESS) {
+      return first;
+    }
+  }
+  result r = F(p + h, len - h);
+  r.count += h;
+  return r;
+}
+
+#if SIMDUTF_FEATURE_UTF8
+template <auto F>
+simdutf_really_inline utf8_result with_counts(const char *p, size_t len,
+                                              size_t h) {
+  utf8_result first;
+  if (h != 0) {
+    first = out_of_line<F>(p, h);
+    if (first.error != error_code::SUCCESS) {
+      return first;
+    }
+  }
+  utf8_result r = F(p + h, len - h);
+  r.input_count += h;
+  r.continuation_count += first.continuation_count;
+  r.four_byte_count += first.four_byte_count;
+  return r;
+}
+#endif // SIMDUTF_FEATURE_UTF8
+
+#if SIMDUTF_FEATURE_UTF16
+template <auto F>
+simdutf_really_inline result count_with_flag(const char16_t *p, size_t len,
+                                             size_t h) {
+  result first;
+  if (h != 0) {
+    first = out_of_line<F>(p, h);
+  }
+  result r = F(p + h, len - h);
+  r.count += first.count;
+  if (first.error != error_code::SUCCESS) {
+    r.error = first.error;
+  }
+  return r;
+}
+
+template <auto F>
+simdutf_really_inline void transform(const char16_t *in, size_t len,
+                                     char16_t *out, size_t h) {
+  if (h != 0) {
+    out_of_line<F>(in, h, out);
+  }
+  F(in + h, len - h, out + h);
+}
+#endif // SIMDUTF_FEATURE_UTF16
+
+} // namespace aligned_split
+} // unnamed namespace
+} // namespace haswell
+} // namespace simdutf
+/* end file src\generic\aligned_split.h */
+
 namespace simdutf {
 namespace haswell {
 
@@ -37413,157 +39970,94 @@ implementation::detect_encodings(const char *input,
   if (bom_encoding != encoding_type::unspecified) {
     return bom_encoding;
   }
-
-  int out = 0;
-  uint32_t utf16_err = (length % 2);
-  uint32_t utf32_err = (length % 4);
-  uint32_t ends_with_high = 0;
-  const auto v_d8 = simd8<uint8_t>::splat(0xd8);
-  const auto v_f8 = simd8<uint8_t>::splat(0xf8);
-  const auto v_fc = simd8<uint8_t>::splat(0xfc);
-  const auto v_dc = simd8<uint8_t>::splat(0xdc);
-  const __m256i standardmax = _mm256_set1_epi32(0x10ffff);
-  const __m256i offset = _mm256_set1_epi32(0xffff2000);
-  const __m256i standardoffsetmax = _mm256_set1_epi32(0xfffff7ff);
-  __m256i currentmax = _mm256_setzero_si256();
-  __m256i currentoffsetmax = _mm256_setzero_si256();
-
-  utf8_checker c{};
-  buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
-  while (reader.has_full_block()) {
-    simd::simd8x64<uint8_t> in(reader.full_block());
-    // utf8 checks
-    c.check_next_input(in);
-
-    // utf16le checks
-    auto in0 = simd16<uint16_t>(in.chunks[0]);
-    auto in1 = simd16<uint16_t>(in.chunks[1]);
-    const auto t0 = in0.shr<8>();
-    const auto t1 = in1.shr<8>();
-    const auto in2 = simd16<uint16_t>::pack(t0, t1);
-    const auto surrogates_wordmask = (in2 & v_f8) == v_d8;
-    const uint32_t surrogates_bitmask = surrogates_wordmask.to_bitmask();
-    const auto vL = (in2 & v_fc) == v_dc;
-    const uint32_t L = vL.to_bitmask();
-    const uint32_t H = L ^ surrogates_bitmask;
-    utf16_err |= (((H << 1) | ends_with_high) != L);
-    ends_with_high = (H & 0x80000000) != 0;
-
-    // utf32le checks
-    currentmax = _mm256_max_epu32(in.chunks[0], currentmax);
-    currentoffsetmax = _mm256_max_epu32(_mm256_add_epi32(in.chunks[0], offset),
-                                        currentoffsetmax);
-    currentmax = _mm256_max_epu32(in.chunks[1], currentmax);
-    currentoffsetmax = _mm256_max_epu32(_mm256_add_epi32(in.chunks[1], offset),
-                                        currentoffsetmax);
-
-    reader.advance();
-  }
-
-  uint8_t block[64]{};
-  size_t idx = reader.block_index();
-  std::memcpy(block, &input[idx], length - idx);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-
-  // utf16le last block check
-  auto in0 = simd16<uint16_t>(in.chunks[0]);
-  auto in1 = simd16<uint16_t>(in.chunks[1]);
-  const auto t0 = in0.shr<8>();
-  const auto t1 = in1.shr<8>();
-  const auto in2 = simd16<uint16_t>::pack(t0, t1);
-  const auto surrogates_wordmask = (in2 & v_f8) == v_d8;
-  const uint32_t surrogates_bitmask = surrogates_wordmask.to_bitmask();
-  const auto vL = (in2 & v_fc) == v_dc;
-  const uint32_t L = vL.to_bitmask();
-  const uint32_t H = L ^ surrogates_bitmask;
-  utf16_err |= (((H << 1) | ends_with_high) != L);
-  // this is required to check for last byte ending in high and end of input
-  // is reached
-  ends_with_high = (H & 0x80000000) != 0;
-  utf16_err |= ends_with_high;
-
-  // utf32le last block check
-  currentmax = _mm256_max_epu32(in.chunks[0], currentmax);
-  currentoffsetmax = _mm256_max_epu32(_mm256_add_epi32(in.chunks[0], offset),
-                                      currentoffsetmax);
-  currentmax = _mm256_max_epu32(in.chunks[1], currentmax);
-  currentoffsetmax = _mm256_max_epu32(_mm256_add_epi32(in.chunks[1], offset),
-                                      currentoffsetmax);
-
-  reader.advance();
-
-  c.check_eof();
-  bool is_valid_utf8 = !c.errors();
-  __m256i is_zero =
-      _mm256_xor_si256(_mm256_max_epu32(currentmax, standardmax), standardmax);
-  utf32_err |= (_mm256_testz_si256(is_zero, is_zero) == 0);
-
-  is_zero = _mm256_xor_si256(
-      _mm256_max_epu32(currentoffsetmax, standardoffsetmax), standardoffsetmax);
-  utf32_err |= (_mm256_testz_si256(is_zero, is_zero) == 0);
-  if (is_valid_utf8) {
-    out |= encoding_type::UTF8;
-  }
-  if (utf16_err == 0) {
-    out |= encoding_type::UTF16_LE;
-  }
-  if (utf32_err == 0) {
-    out |= encoding_type::UTF32_LE;
-  }
-  return out;
+  return encoding_detection::detect_encodings(input, length);
 }
 #endif // SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+simdutf_really_inline bool validate_utf8_unsplit(const char *buf,
+                                                 size_t len) noexcept {
+  return haswell::utf8_validation::generic_validate_utf8(buf, len);
+}
+
 simdutf_warn_unused bool
 implementation::validate_utf8(const char *buf, size_t len) const noexcept {
-  return haswell::utf8_validation::generic_validate_utf8(buf, len);
+  return aligned_split::all<validate_utf8_unsplit>(
+      buf, len, aligned_split::utf8_head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8
+simdutf_really_inline result
+validate_utf8_with_errors_unsplit(const char *buf, size_t len) noexcept {
+  return haswell::utf8_validation::generic_validate_utf8_with_errors(buf, len);
+}
+
 simdutf_warn_unused result implementation::validate_utf8_with_errors(
     const char *buf, size_t len) const noexcept {
-  return haswell::utf8_validation::generic_validate_utf8_with_errors(buf, len);
+  return aligned_split::first_error<validate_utf8_with_errors_unsplit>(
+      buf, len, aligned_split::utf8_head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_UTF8
 
 #if SIMDUTF_FEATURE_ASCII
+simdutf_really_inline bool validate_ascii_unsplit(const char *buf,
+                                                  size_t len) noexcept {
+  return haswell::ascii_validation::generic_validate_ascii(buf, len);
+}
+
 simdutf_warn_unused bool
 implementation::validate_ascii(const char *buf, size_t len) const noexcept {
-  return haswell::ascii_validation::generic_validate_ascii(buf, len);
+  return aligned_split::all<validate_ascii_unsplit>(
+      buf, len, aligned_split::head(buf, len));
+}
+
+simdutf_really_inline result
+validate_ascii_with_errors_unsplit(const char *buf, size_t len) noexcept {
+  return haswell::ascii_validation::generic_validate_ascii_with_errors(buf,
+                                                                       len);
 }
 
 simdutf_warn_unused result implementation::validate_ascii_with_errors(
     const char *buf, size_t len) const noexcept {
-  return haswell::ascii_validation::generic_validate_ascii_with_errors(buf,
-                                                                       len);
+  return aligned_split::first_error<validate_ascii_with_errors_unsplit>(
+      buf, len, aligned_split::head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_ASCII
 
 #if SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_ASCII
-simdutf_warn_unused bool
-implementation::validate_utf16le_as_ascii(const char16_t *buf,
-                                          size_t len) const noexcept {
+simdutf_really_inline bool
+validate_utf16le_as_ascii_unsplit(const char16_t *buf, size_t len) noexcept {
   return haswell::utf16::validate_utf16_as_ascii_with_errors<
              endianness::LITTLE>(buf, len)
              .error == SUCCESS;
 }
 
 simdutf_warn_unused bool
-implementation::validate_utf16be_as_ascii(const char16_t *buf,
+implementation::validate_utf16le_as_ascii(const char16_t *buf,
                                           size_t len) const noexcept {
+  return aligned_split::all<validate_utf16le_as_ascii_unsplit>(
+      buf, len, aligned_split::head(buf, len));
+}
+
+simdutf_really_inline bool
+validate_utf16be_as_ascii_unsplit(const char16_t *buf, size_t len) noexcept {
   return haswell::utf16::validate_utf16_as_ascii_with_errors<endianness::BIG>(
              buf, len)
              .error == SUCCESS;
 }
+
+simdutf_warn_unused bool
+implementation::validate_utf16be_as_ascii(const char16_t *buf,
+                                          size_t len) const noexcept {
+  return aligned_split::all<validate_utf16be_as_ascii_unsplit>(
+      buf, len, aligned_split::head(buf, len));
+}
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_ASCII
 
 #if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
-simdutf_warn_unused bool
-implementation::validate_utf16le(const char16_t *buf,
-                                 size_t len) const noexcept {
+simdutf_really_inline bool validate_utf16le_unsplit(const char16_t *buf,
+                                                    size_t len) noexcept {
   if (simdutf_unlikely(len == 0)) {
     // empty input is valid UTF-16. protect the implementation from
     // handling nullptr
@@ -37582,12 +40076,18 @@ implementation::validate_utf16le(const char16_t *buf,
   return scalar::utf16::validate<endianness::LITTLE>(buf + res.count,
                                                      len - res.count);
 }
+
+simdutf_warn_unused bool
+implementation::validate_utf16le(const char16_t *buf,
+                                 size_t len) const noexcept {
+  return aligned_split::all<validate_utf16le_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::LITTLE>(buf, len));
+}
 #endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF16
-simdutf_warn_unused bool
-implementation::validate_utf16be(const char16_t *buf,
-                                 size_t len) const noexcept {
+simdutf_really_inline bool validate_utf16be_unsplit(const char16_t *buf,
+                                                    size_t len) noexcept {
   if (simdutf_unlikely(len == 0)) {
     // empty input is valid UTF-16. protect the implementation from
     // handling nullptr
@@ -37607,8 +40107,15 @@ implementation::validate_utf16be(const char16_t *buf,
                                                   len - res.count);
 }
 
-simdutf_warn_unused result implementation::validate_utf16le_with_errors(
-    const char16_t *buf, size_t len) const noexcept {
+simdutf_warn_unused bool
+implementation::validate_utf16be(const char16_t *buf,
+                                 size_t len) const noexcept {
+  return aligned_split::all<validate_utf16be_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::BIG>(buf, len));
+}
+
+simdutf_really_inline result
+validate_utf16le_with_errors_unsplit(const char16_t *buf, size_t len) noexcept {
 
   const result res =
       haswell::utf16::validate_utf16_with_errors<endianness::LITTLE>(buf, len);
@@ -37622,8 +40129,14 @@ simdutf_warn_unused result implementation::validate_utf16le_with_errors(
   }
 }
 
-simdutf_warn_unused result implementation::validate_utf16be_with_errors(
+simdutf_warn_unused result implementation::validate_utf16le_with_errors(
     const char16_t *buf, size_t len) const noexcept {
+  return aligned_split::first_error<validate_utf16le_with_errors_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::LITTLE>(buf, len));
+}
+
+simdutf_really_inline result
+validate_utf16be_with_errors_unsplit(const char16_t *buf, size_t len) noexcept {
   const result res =
       haswell::utf16::validate_utf16_with_errors<endianness::BIG>(buf, len);
   if (res.count != len) {
@@ -37636,21 +40149,49 @@ simdutf_warn_unused result implementation::validate_utf16be_with_errors(
   }
 }
 
+simdutf_warn_unused result implementation::validate_utf16be_with_errors(
+    const char16_t *buf, size_t len) const noexcept {
+  return aligned_split::first_error<validate_utf16be_with_errors_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::BIG>(buf, len));
+}
+
+simdutf_really_inline void
+to_well_formed_utf16le_unsplit(const char16_t *input, size_t len,
+                               char16_t *output) noexcept {
+  return utf16fix_avx<endianness::LITTLE>(input, len, output);
+}
+
 void implementation::to_well_formed_utf16le(const char16_t *input, size_t len,
                                             char16_t *output) const noexcept {
-  return utf16fix_avx<endianness::LITTLE>(input, len, output);
+  aligned_split::transform<to_well_formed_utf16le_unsplit>(
+      input, len, output,
+      aligned_split::utf16_head<endianness::LITTLE>(input, len));
+}
+
+simdutf_really_inline void
+to_well_formed_utf16be_unsplit(const char16_t *input, size_t len,
+                               char16_t *output) noexcept {
+  return utf16fix_avx<endianness::BIG>(input, len, output);
 }
 
 void implementation::to_well_formed_utf16be(const char16_t *input, size_t len,
                                             char16_t *output) const noexcept {
-  return utf16fix_avx<endianness::BIG>(input, len, output);
+  aligned_split::transform<to_well_formed_utf16be_unsplit>(
+      input, len, output,
+      aligned_split::utf16_head<endianness::BIG>(input, len));
 }
 #endif // SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_DETECT_ENCODING
+simdutf_really_inline bool validate_utf32_unsplit(const char32_t *buf,
+                                                  size_t len) noexcept {
+  return utf32::validate(buf, len);
+}
+
 simdutf_warn_unused bool
 implementation::validate_utf32(const char32_t *buf, size_t len) const noexcept {
-  return utf32::validate(buf, len);
+  return aligned_split::all<validate_utf32_unsplit>(
+      buf, len, aligned_split::head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -38025,6 +40566,7 @@ simdutf_warn_unused size_t implementation::convert_utf32_to_utf8(
   }
   size_t saved_bytes = ret.second - utf8_output;
   if (ret.first != buf + len) {
+    SIMDUTF_VZEROUPPER();
     const size_t scalar_saved_bytes = scalar::utf32_to_utf8::convert(
         ret.first, len - (ret.first - buf), ret.second);
     if (scalar_saved_bytes == 0) {
@@ -38332,25 +40874,49 @@ void implementation::change_endianness_utf16(const char16_t *input,
   utf16::change_endianness_utf16(input, length, output);
 }
 
+simdutf_really_inline size_t count_utf16le_unsplit(const char16_t *input,
+                                                   size_t length) noexcept {
+  return utf16::count_code_points<endianness::LITTLE>(input, length);
+}
+
 simdutf_warn_unused size_t implementation::count_utf16le(
     const char16_t *input, size_t length) const noexcept {
-  return utf16::count_code_points<endianness::LITTLE>(input, length);
+  return aligned_split::sum<count_utf16le_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+
+simdutf_really_inline size_t count_utf16be_unsplit(const char16_t *input,
+                                                   size_t length) noexcept {
+  return utf16::count_code_points<endianness::BIG>(input, length);
 }
 
 simdutf_warn_unused size_t implementation::count_utf16be(
     const char16_t *input, size_t length) const noexcept {
-  return utf16::count_code_points<endianness::BIG>(input, length);
+  return aligned_split::sum<count_utf16be_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF8
-simdutf_warn_unused size_t
-implementation::count_utf8(const char *in, size_t size) const noexcept {
+simdutf_really_inline size_t count_utf8_unsplit(const char *in,
+                                                size_t size) noexcept {
   return utf8::count_code_points_bytemask(in, size);
 }
+
+simdutf_warn_unused size_t
+implementation::count_utf8(const char *in, size_t size) const noexcept {
+  return aligned_split::sum<count_utf8_unsplit>(in, size,
+                                                aligned_split::head(in, size));
+}
+simdutf_really_inline utf8_result
+validate_utf8_with_counts_unsplit(const char *buf, size_t len) noexcept {
+  return haswell::utf8_validation::generic_validate_utf8_with_counts(buf, len);
+}
+
 simdutf_warn_unused utf8_result implementation::validate_utf8_with_counts(
     const char *buf, size_t len) const noexcept {
-  return haswell::utf8_validation::generic_validate_utf8_with_counts(buf, len);
+  return aligned_split::with_counts<validate_utf8_with_counts_unsplit>(
+      buf, len, aligned_split::utf8_head(buf, len));
 }
 
 #endif // SIMDUTF_FEATURE_UTF8
@@ -38363,34 +40929,64 @@ simdutf_warn_unused size_t implementation::latin1_length_from_utf8(
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
-simdutf_warn_unused size_t implementation::utf8_length_from_utf16le(
-    const char16_t *input, size_t length) const noexcept {
+simdutf_really_inline size_t utf8_length_from_utf16le_unsplit(
+    const char16_t *input, size_t length) noexcept {
   return utf16::utf8_length_from_utf16_bytemask<endianness::LITTLE>(input,
                                                                     length);
 }
 
+simdutf_warn_unused size_t implementation::utf8_length_from_utf16le(
+    const char16_t *input, size_t length) const noexcept {
+  return aligned_split::sum<utf8_length_from_utf16le_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+
+simdutf_really_inline size_t utf8_length_from_utf16be_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return utf16::utf8_length_from_utf16_bytemask<endianness::BIG>(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf8_length_from_utf16be(
     const char16_t *input, size_t length) const noexcept {
-  return utf16::utf8_length_from_utf16_bytemask<endianness::BIG>(input, length);
+  return aligned_split::sum<utf8_length_from_utf16be_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
+simdutf_really_inline size_t utf32_length_from_utf16le_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return utf16::utf32_length_from_utf16<endianness::LITTLE>(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf32_length_from_utf16le(
     const char16_t *input, size_t length) const noexcept {
-  return utf16::utf32_length_from_utf16<endianness::LITTLE>(input, length);
+  return aligned_split::sum<utf32_length_from_utf16le_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+
+simdutf_really_inline size_t utf32_length_from_utf16be_unsplit(
+    const char16_t *input, size_t length) noexcept {
+  return utf16::utf32_length_from_utf16<endianness::BIG>(input, length);
 }
 
 simdutf_warn_unused size_t implementation::utf32_length_from_utf16be(
     const char16_t *input, size_t length) const noexcept {
-  return utf16::utf32_length_from_utf16<endianness::BIG>(input, length);
+  return aligned_split::sum<utf32_length_from_utf16be_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
+simdutf_really_inline size_t
+utf16_length_from_utf8_unsplit(const char *input, size_t length) noexcept {
+  return utf8::utf16_length_from_utf8_bytemask(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf16_length_from_utf8(
     const char *input, size_t length) const noexcept {
-  return utf8::utf16_length_from_utf8_bytemask(input, length);
+  return aligned_split::sum<utf16_length_from_utf8_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 simdutf_warn_unused result
 implementation::utf8_length_from_utf16le_with_replacement(
@@ -38429,8 +41025,8 @@ implementation::convert_utf16be_to_utf8_with_replacement(
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
-simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
-    const char *input, size_t len) const noexcept {
+simdutf_really_inline size_t
+utf8_length_from_latin1_unsplit(const char *input, size_t len) noexcept {
   const uint8_t *data = reinterpret_cast<const uint8_t *>(input);
   size_t answer = len / sizeof(__m256i) * sizeof(__m256i);
   size_t i = 0;
@@ -38484,18 +41080,30 @@ simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
   return answer + scalar::latin1::utf8_length_from_latin1(
                       reinterpret_cast<const char *>(data + i), len - i);
 }
+
+simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
+    const char *input, size_t len) const noexcept {
+  return aligned_split::sum<utf8_length_from_latin1_unsplit>(
+      input, len, aligned_split::head(input, len));
+}
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
+simdutf_really_inline size_t
+utf8_length_from_utf32_unsplit(const char32_t *input, size_t length) noexcept {
+  return utf32::utf8_length_from_utf32(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf8_length_from_utf32(
     const char32_t *input, size_t length) const noexcept {
-  return utf32::utf8_length_from_utf32(input, length);
+  return aligned_split::sum<utf8_length_from_utf32_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
-simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
-    const char32_t *input, size_t length) const noexcept {
+simdutf_really_inline size_t
+utf16_length_from_utf32_unsplit(const char32_t *input, size_t length) noexcept {
   const __m256i v_00000000 = _mm256_setzero_si256();
   const __m256i v_ffff0000 = _mm256_set1_epi32((uint32_t)0xffff0000);
   size_t pos = 0;
@@ -38512,12 +41120,24 @@ simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
   return count +
          scalar::utf32::utf16_length_from_utf32(input + pos, length - pos);
 }
+
+simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
+    const char32_t *input, size_t length) const noexcept {
+  return aligned_split::sum<utf16_length_from_utf32_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
+simdutf_really_inline size_t
+utf32_length_from_utf8_unsplit(const char *input, size_t length) noexcept {
+  return utf8::count_code_points(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf32_length_from_utf8(
     const char *input, size_t length) const noexcept {
-  return utf8::count_code_points(input, length);
+  return aligned_split::sum<utf32_length_from_utf8_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 
@@ -38701,6 +41321,9 @@ SIMDUTF_UNTARGET_REGION
                         // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105593
 SIMDUTF_POP_DISABLE_WARNINGS
 #endif // end of workaround
+
+#undef SIMDUTF_VZEROUPPER
+#define SIMDUTF_VZEROUPPER() (void)0
 /* end file src\simdutf\haswell\end.h */
 /* end file src\haswell\implementation.cpp */
 #endif
@@ -39733,6 +42356,7 @@ namespace {
 #endif
 using namespace simd;
 
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline bool is_ascii(const simd8x64<uint8_t> &input) {
   // careful: 0x80 is not ascii.
   return input.reduce_or().saturating_sub(0b01111111u).bits_not_set_anywhere();
@@ -39749,6 +42373,7 @@ must_be_2_3_continuation(const simd8<uint8_t> prev2,
   // will be <= 64, so signed comparison is fine.
   return simd8<bool>(is_third_byte | is_fourth_byte);
 }
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 /// ErrorReporting describes behaviour of a vectorized procedure regarding error
 /// checking
@@ -39890,7 +42515,7 @@ ppc64_convert_latin1_to_utf8(const char *latin_input,
   // each latin1 takes 1-2 utf8 bytes
   // slow path writes useful 8-15 bytes twice (eagerly writes 16 bytes and then
   // adjust the pointer) so the last write can exceed the utf8_output size by
-  // 8-1 bytes by reserving 8 extra input bytes, we expect the output to have
+  // 8 bytes by reserving 8 extra input bytes, we expect the output to have
   // 8-16 bytes free
   while (end - latin_input >= 16 + 8) {
     // Load 16 Latin1 characters (16 bytes) into a 128-bit register
@@ -39978,74 +42603,32 @@ ppc64_convert_latin1_to_utf32(const char *buf, size_t len,
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\ppc64\ppc64_convert_utf8_to_latin1.cpp */
-// depends on "tables/utf8_to_utf16_tables.h"
+// depends on "tables/utf8_to_latin1_tables.h"
 
-// Convert up to 12 bytes from utf8 to latin1 using a mask indicating the
-// end of the code points. Only the least significant 12 bits of the mask
-// are accessed.
-// It returns how many bytes were consumed (up to 12).
-size_t convert_masked_utf8_to_latin1(const char *input,
-                                     uint64_t utf8_end_of_code_point_mask,
-                                     char *&latin1_output) {
-  // we use an approach where we try to process up to 12 input bytes.
-  // Why 12 input bytes and not 16? Because we are concerned with the size of
-  // the lookup tables. Also 12 is nicely divisible by two and three.
-  //
-  //
-  // Optimization note: our main path below is load-latency dependent. Thus it
-  // is maybe beneficial to have fast paths that depend on branch prediction but
-  // have less latency. This results in more instructions but, potentially, also
-  // higher speeds.
-  //
+simdutf_really_inline size_t convert_1_2_byte_utf8_to_latin1_16(
+    const char *input, uint16_t leading_mask, char *latin1_output) {
   const auto in = vector_u8::load(input);
-  const uint16_t input_utf8_end_of_code_point_mask =
-      utf8_end_of_code_point_mask &
-      0xfff; // we are only processing 12 bytes in case it is not all ASCII
-  if (utf8_end_of_code_point_mask == 0xfff) {
-    // We process the data in chunks of 12 bytes.
-    in.store(latin1_output);
-    latin1_output += 12; // We wrote 12 characters.
-    return 12;           // We consumed 12 bytes.
-  }
-  /// We do not have a fast path available, so we fallback.
-  const uint8_t idx =
-      tables::utf8_to_utf16::utf8bigindex[input_utf8_end_of_code_point_mask][0];
-  const uint8_t consumed =
-      tables::utf8_to_utf16::utf8bigindex[input_utf8_end_of_code_point_mask][1];
-  // this indicates an invalid input:
-  if (idx >= 64) {
-    return consumed;
-  }
-  // Here we should have (idx < 64), if not, there is a bug in the validation or
-  // elsewhere. SIX (6) input code-code units this is a relatively easy scenario
-  // we process SIX (6) input code-code units. The max length in bytes of six
-  // code code units spanning between 1 and 2 bytes each is 12 bytes. On
-  // processors where pdep/pext is fast, we might be able to use a small lookup
-  // table.
-
-  const auto reshuffle = vector_u8::load(&tables::utf8_to_utf16::shufutf8[idx]);
-  const auto perm8 = reshuffle.lookup_32(in, vector_u8::zero());
+  const auto next = vector_u8::load(input + 1);
+  const auto combined = in.shl<6>() | (next & uint8_t(0x3f));
+  const vector_u8 value =
+      vec_sel(in.value, combined.value, (in >= vector_u8(0xc0)).value);
+  const uint8_t lo = uint8_t(leading_mask);
+  const uint8_t hi = uint8_t(leading_mask >> 8);
+  uint64_t indexes[2] = {tables::utf8_to_latin1::pack_8[lo],
+                         tables::utf8_to_latin1::pack_8[hi] +
+                             0x0808080808080808};
 #if SIMDUTF_IS_BIG_ENDIAN
-  const auto perm16 = as_vector_u16(perm8).swap_bytes();
-#else
-  const auto perm16 = as_vector_u16(perm8);
-#endif // SIMDUTF_IS_BIG_ENDIAN
-  const auto ascii = perm16 & uint16_t(0x7f);
-  const auto highbyte = perm16 & uint16_t(0x1f00);
-  const auto composed = ascii | highbyte.shr<2>();
-
-  const auto latin1_packed = vector_u16::pack(composed, composed);
-#if defined(__clang__)
-  __attribute__((aligned(16))) char buf[16];
-  latin1_packed.store(buf);
-  memcpy(latin1_output, buf, 6);
-#else
-  // writing 8 bytes even though we only care about the first 6 bytes.
-  const auto tmp = vec_u64_t(latin1_packed.value);
-  memcpy(latin1_output, &tmp[0], 8);
+  indexes[0] = __builtin_bswap64(indexes[0]);
+  indexes[1] = __builtin_bswap64(indexes[1]);
 #endif
-  latin1_output += 6; // We wrote 6 bytes.
-  return consumed;
+  const auto shuffle = vector_u8::load(indexes);
+  const auto packed = shuffle.lookup_16(value);
+  uint8_t buffer[16];
+  packed.store(buffer);
+  const size_t lo_count = count_ones(lo);
+  std::memcpy(latin1_output, buffer, 8);
+  std::memcpy(latin1_output + lo_count, buffer + 8, 8);
+  return lo_count + count_ones(hi);
 }
 /* end file src\ppc64\ppc64_convert_utf8_to_latin1.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
@@ -40076,7 +42659,7 @@ size_t convert_masked_utf8_to_utf16(const char *input,
   const auto in = vector_u8::load(input);
   const uint16_t input_utf8_end_of_code_point_mask =
       utf8_end_of_code_point_mask & 0xfff;
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process the data in chunks of 12 bytes.
     // Note: using 16 bytes is unsafe, see issue_ossfuzz_71218
     in.store_bytes_as_utf16<big_endian>(utf16_output);
@@ -40291,7 +42874,7 @@ size_t convert_masked_utf8_to_utf32(const char *input,
   const auto in = vector_u8::load(input);
   const uint16_t input_utf8_end_of_code_point_mask =
       utf8_end_of_code_point_mask & 0xfff;
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process the data in chunks of 12 bytes.
     in.store_bytes_as_utf32(utf32_output);
     utf32_output += 12; // We wrote 12 32-bit characters.
@@ -41742,6 +44325,15 @@ public:
     return m0 | (m1 << 16) | (m2 << 32) | (m3 << 48);
   }
 
+  simdutf_really_inline uint64_t equal_sign_mask() const {
+    const vector_u8 equal('=');
+    const uint64_t m0 = (b.chunks[0] == equal).to_bitmask();
+    const uint64_t m1 = (b.chunks[1] == equal).to_bitmask();
+    const uint64_t m2 = (b.chunks[2] == equal).to_bitmask();
+    const uint64_t m3 = (b.chunks[3] == equal).to_bitmask();
+    return m0 | (m1 << 16) | (m2 << 32) | (m3 << 48);
+  }
+
   simdutf_really_inline void copy_block(char *output) {
     b.store(reinterpret_cast<uint8_t *>(output));
   }
@@ -42096,6 +44688,16 @@ struct utf8_checker {
     }
   }
 
+  // Checks a block that may overlap bytes already checked, given the register
+  // of input just before it. Each byte is checked against the same preceding
+  // bytes as before, so the overlapping bytes give the same result.
+  simdutf_really_inline void
+  check_overlapping_input(const simd8x64<uint8_t> &input,
+                          const simd8<uint8_t> prev_input) {
+    this->prev_input_block = prev_input;
+    this->check_next_input(input);
+  }
+
   // do not forget to call check_eof!
   simdutf_really_inline bool errors() const {
     return this->error.any_bits_set_anywhere();
@@ -42183,6 +44785,42 @@ namespace ppc64 {
 namespace {
 namespace utf8_validation {
 
+// Checks the bytes from idx on, after the last full block. When the bytes
+// before the window (the last 64 bytes of the input) fill a register, the
+// window is checked in place: the bytes that the last full block already
+// checked are checked again with the same preceding bytes, so they give the
+// same result. An ASCII tail cannot start or finish a multibyte character, so
+// it only needs check_eof(), which reports a character that the last full
+// block left incomplete. Shorter inputs copy the tail to the stack.
+template <class checker>
+simdutf_really_inline void check_remainder(checker &c, const uint8_t *input,
+                                           size_t length, size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  constexpr size_t width = sizeof(simd::simd8<uint8_t>);
+  static_assert(block == 8 * sizeof(uint64_t), "one mask bit per byte");
+  if (length >= block + width) {
+    // The window starts at or before idx: buf_block_reader leaves 1 to 64
+    // bytes, so 0 <= idx - start < 64.
+    const size_t start = length - block;
+    const simd::simd8x64<uint8_t> in(input + start);
+    // Bit i is set if byte start + i is not ASCII, so the bytes from idx on
+    // are the top length - idx bits. is_ascii() goes first because GCC, up
+    // to at least GCC 17, builds gteq_unsigned(0x80) from min and compare
+    // instead of one movemask, which costs ASCII tails about 0.5 ns.
+    if (!in.is_ascii() && (in.gteq_unsigned(0x80) >> (idx - start)) != 0) {
+      c.check_overlapping_input(in,
+                                simd::simd8<uint8_t>(input + start - width));
+    }
+  } else if (idx != length) {
+    // Only an empty input leaves no bytes. Its pointer may be null, and
+    // memcpy from a null pointer is undefined.
+    uint8_t buffer[block]{};
+    std::memcpy(buffer, input + idx, length - idx);
+    c.check_next_input(simd::simd8x64<uint8_t>(buffer));
+  }
+  c.check_eof();
+}
+
 /**
  * Validates that the string is actual UTF-8.
  */
@@ -42190,17 +44828,19 @@ template <class checker>
 bool generic_validate_utf8(const uint8_t *input, size_t length) {
   checker c{};
   buf_block_reader<64> reader(input, length);
+  size_t next_check = 1024;
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
-    c.check_next_input(in);
+    if (!c.check_next_input(in) &&
+        simdutf_unlikely(reader.block_index() >= next_check)) {
+      if (c.errors()) {
+        return false;
+      }
+      next_check = reader.block_index() + 1024;
+    }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   return !c.errors();
 }
 
@@ -42209,6 +44849,7 @@ bool generic_validate_utf8(const char *input, size_t length) {
       reinterpret_cast<const uint8_t *>(input), length);
 }
 
+#if SIMDUTF_FEATURE_UTF8
 /**
  * Validates that the string is actual UTF-8 and stops on errors.
  */
@@ -42224,6 +44865,7 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
       if (count != 0) {
         count--;
       } // Sometimes the error is only detected in the next chunk
+      SIMDUTF_VZEROUPPER();
       result res = scalar::utf8::rewind_and_validate_with_errors(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -42233,16 +44875,12 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
     reader.advance();
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   if (c.errors()) {
     if (count != 0) {
       count--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -42272,6 +44910,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
     simd::simd8x64<uint8_t> in(reader.full_block());
     block_counts last_counts = c.check_next_input_with_counts(in);
     if (c.errors()) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -42291,6 +44930,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   reader.advance();
   c.check_eof();
   if (c.errors()) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -42305,11 +44945,12 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   }
 }
 
-simdutf_really_inline utf8_result
+simdutf_unused simdutf_really_inline utf8_result
 generic_validate_utf8_with_counts(const char *input, size_t length) {
   return generic_validate_utf8_with_counts<utf8_segmenter>(
       reinterpret_cast<const uint8_t *>(input), length);
 }
+#endif // SIMDUTF_FEATURE_UTF8
 
 } // namespace utf8_validation
 } // unnamed namespace
@@ -42448,8 +45089,46 @@ struct validating_transcoder {
   }
 
   template <endianness endian>
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char16_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf16<endian>(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf16<endian>(output + (pos - start) -
+                                       (pos - (size - 64)));
+    return size - start;
+  }
+
+  template <endianness endian>
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert<endian>(in, size, utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -42463,7 +45142,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -42472,6 +45151,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf16<endian>(utf16_output);
         utf16_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -42490,7 +45172,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -42524,20 +45206,29 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany = scalar::utf8_to_utf16::convert<endian>(
-          in + pos, size - pos, utf16_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf16_output += howmany;
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return utf16_output - start;
     }
-    return utf16_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany = scalar::utf8_to_utf16::convert<endian>(
+        in + pos, size - pos, utf16_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf16_output + howmany - start;
   }
 
   template <endianness endian>
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert_with_errors<endian>(in, size,
+                                                                utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -42551,7 +45242,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -42582,6 +45273,7 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res =
               scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
                   pos, in + pos, size - pos, utf16_output);
@@ -42616,30 +45308,25 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf16_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
+        pos, in + pos, size - pos, utf16_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf16_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf16_output += res.count;
     return result(error_code::SUCCESS, utf16_output - start);
   }
 
@@ -42718,6 +45405,13 @@ simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
       // 80% efficiency (in the worst case). In practice we expect an
       // 85% to 90% efficiency.
     }
+  }
+  const size_t ascii = validating_transcoder::convert_ascii_tail<endian>(
+      input, pos, size, utf16_output);
+  pos += ascii;
+  utf16_output += ascii;
+  if (pos == size) {
+    return utf16_output - start;
   }
   utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
       input + pos, size - pos, utf16_output);
@@ -42898,22 +45592,58 @@ struct validating_transcoder {
     this->error |= check_multibyte_lengths(input, prev_input, sc);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char32_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf32(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf32(output + (pos - start) - (pos - (size - 64)));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 words when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
-    // back from the end counting 16 leading bytes, to give us a good margin.
+    // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
     size_t margin = size;
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -42922,6 +45652,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf32(utf32_output);
         utf32_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -42940,7 +45673,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // we have an error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -42974,25 +45707,32 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf32_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return utf32_output - start;
     }
-    return utf32_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf32_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert_with_errors(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -43000,7 +45740,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -43028,6 +45768,7 @@ struct validating_transcoder {
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
         if (errors() || (utf8_continuation_mask & 1)) {
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, utf32_output);
           res.count += pos;
@@ -43061,22 +45802,24 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf32_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, utf32_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf32_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf32_output += res.count;
     return result(error_code::SUCCESS, utf32_output - start);
   }
 
@@ -43124,6 +45867,13 @@ simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
       }
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(input, pos, size, utf32_output);
+  pos += ascii;
+  utf32_output += ascii;
+  if (pos == size) {
+    return utf32_output - start;
+  }
   utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
                                                        utf32_output);
   return utf32_output - start;
@@ -43145,7 +45895,8 @@ namespace utf8 {
 
 using namespace simd;
 
-simdutf_really_inline size_t count_code_points(const char *in, size_t size) {
+simdutf_unused simdutf_really_inline size_t count_code_points(const char *in,
+                                                              size_t size) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= size; pos += 64) {
@@ -43209,8 +45960,8 @@ count_code_points_bytemask(const char *in, size_t size) {
 }
 #endif // SIMDUTF_SIMD_HAS_BYTEMASK
 
-simdutf_really_inline size_t utf16_length_from_utf8(const char *in,
-                                                    size_t size) {
+simdutf_unused simdutf_really_inline size_t
+utf16_length_from_utf8(const char *in, size_t size) {
   size_t pos = 0;
   size_t count = 0;
   // This algorithm could no doubt be improved!
@@ -43371,13 +46122,19 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
 
-  while (input + simd16<uint16_t>::SIZE * 2 < end) {
+  // Each iteration gathers the high bytes of two registers into one byte
+  // register: N code units, one mask bit each.
+  constexpr size_t N = simd16<uint16_t>::SIZE;
+  static_assert(N == 16 || N == 32, "one mask bit per code unit");
+  using mask_t = std::conditional_t<N == 32, uint32_t, uint16_t>;
+  constexpr mask_t all = mask_t(~mask_t(0));
+
+  while (input + N <= end) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
     auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
+    auto in1 = simd16<uint16_t>(input + N / 2);
 
     // Function `utf16_gather_high_bytes` consumes two vectors of UTF-16
     // and yields a single vector having only higher bytes of characters.
@@ -43385,10 +46142,10 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
     // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
     const auto surrogates_wordmask = (in & v_f8) == v_d8;
-    const uint16_t surrogates_bitmask =
-        static_cast<uint16_t>(surrogates_wordmask.to_bitmask());
-    if (surrogates_bitmask == 0x0000) {
-      input += 16;
+    const mask_t surrogates_bitmask =
+        static_cast<mask_t>(surrogates_wordmask.to_bitmask());
+    if (surrogates_bitmask == 0) {
+      input += N;
     } else {
       // 2. We have some surrogates that have to be distinguished:
       //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
@@ -43398,36 +46155,36 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
       // V - non-surrogate code units
       //     V = not surrogates_wordmask
-      const uint16_t V = static_cast<uint16_t>(~surrogates_bitmask);
+      const mask_t V = static_cast<mask_t>(~surrogates_bitmask);
 
       // H - word-mask for high surrogates: the six highest bits are 0b1101'11
       const auto vH = (in & v_fc) == v_dc;
-      const uint16_t H = static_cast<uint16_t>(vH.to_bitmask());
+      const mask_t H = static_cast<mask_t>(vH.to_bitmask());
 
       // L - word mask for low surrogates
       //     L = not H and surrogates_wordmask
-      const uint16_t L = static_cast<uint16_t>(~H & surrogates_bitmask);
+      const mask_t L = static_cast<mask_t>(~H & surrogates_bitmask);
 
-      const uint16_t a = static_cast<uint16_t>(
+      const mask_t a = static_cast<mask_t>(
           L & (H >> 1)); // A low surrogate must be followed by high one.
                          // (A low surrogate placed in the 7th register's word
                          // is an exception we handle.)
-      const uint16_t b = static_cast<uint16_t>(
+      const mask_t b = static_cast<mask_t>(
           a << 1); // Just mark that the opinput - startite fact is hold,
                    // thanks to that we have only two masks for valid case.
-      const uint16_t c = static_cast<uint16_t>(
+      const mask_t c = static_cast<mask_t>(
           V | a | b); // Combine all the masks into the final one.
 
-      if (c == 0xffff) {
+      if (c == all) {
         // The whole input register contains valid UTF-16, i.e.,
         // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0x7fff) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
+        input += N;
+      } else if (c == all >> 1) {
+        // The N - 1 lower code units of the input register contain valid
+        // UTF-16. The last word may be either a low or high surrogate. In the
+        // next iteration we 1) check if the low surrogate is followed by a
+        // high one, 2) reject sole high surrogate.
+        input += N - 1;
       } else {
         return result(error_code::SURROGATE, input - start);
       }
@@ -43665,6 +46422,7 @@ simdutf_really_inline bool validate(const char32_t *input, size_t size) {
   return scalar::utf32::validate(input, end - input);
 }
 
+#if SIMDUTF_FEATURE_UTF32
 simdutf_really_inline result validate_with_errors(const char32_t *input,
                                                   size_t size) {
   if (simdutf_unlikely(size == 0)) {
@@ -43711,6 +46469,7 @@ simdutf_really_inline result validate_with_errors(const char32_t *input,
 
   return sr;
 }
+#endif // SIMDUTF_FEATURE_UTF32
 
 } // namespace utf32
 } // unnamed namespace
@@ -43726,12 +46485,58 @@ namespace ppc64 {
 namespace {
 namespace ascii_validation {
 
+template <typename T> simdutf_really_inline T load_bytes_as(const uint8_t *p) {
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
+// Returns true if the n bytes at p are all ASCII, reading only those bytes.
+// The validators use it on the last, partial block instead of copying that
+// block to the stack, which would stall the vector load of the copy.
+simdutf_really_inline bool tail_is_ascii(const uint8_t *p, size_t n) {
+  uint64_t acc = 0;
+  if (n >= 16) {
+    for (size_t i = 0; i + 16 < n; i += 16) {
+      acc |=
+          load_bytes_as<uint64_t>(p + i) | load_bytes_as<uint64_t>(p + i + 8);
+    }
+    acc |= load_bytes_as<uint64_t>(p + n - 16) |
+           load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 8) {
+    acc = load_bytes_as<uint64_t>(p) | load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 4) {
+    acc = load_bytes_as<uint32_t>(p) | load_bytes_as<uint32_t>(p + n - 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      acc |= p[i];
+    }
+  }
+  return (acc & 0x8080808080808080) == 0;
+}
+
+// Like tail_is_ascii(buf + idx, len - idx), for the remainder that
+// buf_block_reader leaves at idx (1 to 64 bytes, unless len is 0). The caller
+// must already know that the bytes before idx are ASCII. Inputs of at least
+// one block are checked with one load of their last block instead, which
+// overlaps bytes that were already checked: a non-ASCII byte there can only be
+// at or after idx.
+simdutf_really_inline bool remainder_is_ascii(const uint8_t *buf, size_t len,
+                                              size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  if (len >= block) {
+    return simd::simd8x64<uint8_t>(buf + len - block).is_ascii();
+  }
+  return tail_is_ascii(buf + idx, len - idx);
+}
+
 result generic_validate_ascii_with_errors(const char *input, size_t length) {
   buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
   size_t count{0};
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
     if (!in.is_ascii()) {
+      SIMDUTF_VZEROUPPER();
       result res = scalar::ascii::validate_with_errors(
           reinterpret_cast<const char *>(input + count), length - count);
       return result(res.error, count + res.count);
@@ -43740,16 +46545,14 @@ result generic_validate_ascii_with_errors(const char *input, size_t length) {
 
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  if (!in.is_ascii()) {
-    result res = scalar::ascii::validate_with_errors(
-        reinterpret_cast<const char *>(input + count), length - count);
-    return result(res.error, count + res.count);
-  } else {
+  if (remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                         reader.block_index())) {
     return result(error_code::SUCCESS, length);
   }
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::ascii::validate_with_errors(
+      reinterpret_cast<const char *>(input + count), length - count);
+  return result(res.error, count + res.count);
 }
 
 bool generic_validate_ascii(const char *input, size_t length) {
@@ -43761,10 +46564,8 @@ bool generic_validate_ascii(const char *input, size_t length) {
     }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  return in.is_ascii();
+  return remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                            reader.block_index());
 }
 
 } // namespace ascii_validation
@@ -43781,6 +46582,24 @@ namespace ppc64 {
 namespace {
 namespace utf8_to_latin1 {
 using namespace simd;
+
+simdutf_really_inline size_t convert_1_2_byte_utf8_block_to_latin1(
+    const char *in, uint64_t utf8_leading_mask, char *&latin1_output) {
+  size_t consumed = 64;
+  if (uint8_t(in[63]) >= 0xc0) {
+    utf8_leading_mask &= ~(uint64_t(1) << 63);
+    consumed = 63;
+  }
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in, uint16_t(utf8_leading_mask), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 16, uint16_t(utf8_leading_mask >> 16), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 32, uint16_t(utf8_leading_mask >> 32), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 48, uint16_t(utf8_leading_mask >> 48), latin1_output);
+  return consumed;
+}
 
 simdutf_really_inline simd8<uint8_t>
 check_special_cases(const simd8<uint8_t> input, const simd8<uint8_t> prev1) {
@@ -43889,14 +46708,51 @@ struct validating_transcoder {
     this->error |= check_special_cases(input, prev1);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store(reinterpret_cast<int8_t *>(output + (pos - start)));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store(reinterpret_cast<int8_t *>(output + (pos - start) -
+                                           (pos - (size - 64))));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert(in, size, latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 16 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -43905,8 +46761,8 @@ struct validating_transcoder {
       leading_byte += (int8_t(in[margin - 1]) >
                        -65); // twos complement of -65 is 1011 1111 ...
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
-    // leading byte.
+    // If the input is long enough, then we have that margin is the sixteenth
+    // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
       simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
@@ -43914,6 +46770,9 @@ struct validating_transcoder {
         input.store((int8_t *)latin1_output);
         latin1_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -43934,59 +46793,43 @@ struct validating_transcoder {
         uint64_t utf8_continuation_mask =
             input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                                // this case, we also have ASCII to account for.
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      latin1_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return latin1_output - start;
     }
-    return latin1_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return latin1_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert_with_errors(in, size,
+                                                         latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -43994,7 +46837,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -44024,62 +46867,35 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, latin1_output);
           res.count += pos;
           return res;
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, latin1_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, latin1_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        latin1_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    latin1_output += res.count;
     return result(error_code::SUCCESS, latin1_output - start);
   }
 
@@ -44104,19 +46920,18 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
                                            char *latin1_output) {
   size_t pos = 0;
   char *start{latin1_output};
-  // In the worst case, we have the haswell kernel which can cause an overflow
-  // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the last
-  // 16 bytes, and if the data is valid, then it is entirely safe because 16
-  // UTF-8 bytes generate much more than 8 bytes. However, you cannot generally
-  // assume that you have valid UTF-8 input, so we are going to go back from the
-  // end counting 8 leading bytes, to give us a good margin.
+  // The kernel can write up to 8 bytes past its output
+  // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the last
+  // 16 bytes, then it is entirely safe because 16 valid UTF-8 bytes generate
+  // at least 4 bytes. We go back from the end counting 8 leading bytes, which
+  // gives us a good margin.
   size_t leading_byte = 0;
   size_t margin = size;
   for (; margin > 0 && leading_byte < 8; margin--) {
     leading_byte += (int8_t(in[margin - 1]) >
                      -65); // twos complement of -65 is 1011 1111 ...
   }
-  // If the input is long enough, then we have that margin-1 is the eight last
+  // If the input is long enough, then we have that margin is the eighth last
   // leading byte.
   const size_t safety_margin = size - margin + 1; // to avoid overruns!
   while (pos + 64 + safety_margin <= size) {
@@ -44131,34 +46946,14 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
       uint64_t utf8_continuation_mask =
           input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                              // this case, we also have ASCII to account for.
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        size_t consumed = convert_masked_utf8_to_latin1(
-            in + pos, utf8_end_of_code_point_mask, latin1_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
+      pos += convert_1_2_byte_utf8_block_to_latin1(
+          in + pos, ~utf8_continuation_mask, latin1_output);
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(in, pos, size, latin1_output);
+  pos += ascii;
+  latin1_output += ascii;
   if (pos < size) {
     size_t howmany = scalar::utf8_to_latin1::convert_valid(in + pos, size - pos,
                                                            latin1_output);
@@ -44226,7 +47021,10 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t equalsigns = ri.equalsigns;
   srclen = ri.srclen;
@@ -44239,11 +47037,11 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
   }
   const chartype *const srcinit = src;
   const char *const dstinit = dst;
-  const chartype *const srcend = src + srclen;
+  const chartype *srcend = src + srclen;
 
   constexpr size_t block_size = 6;
   static_assert(block_size >= 2, "block_size must be at least two");
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
   // A wide block store writes 4 bytes past its 48. That is safe when the next
   // store starts 48 bytes later. Pairs of clean blocks wide-store the first
@@ -44285,6 +47083,24 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER,
                 size_t(src - srcinit + error_offset), size_t(dst - dstinit)};
       }
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals = block64(src).equal_sign_mask();
+        if (equals != 0) {
+          const size_t offset = trailing_zeroes(equals);
+          equallocation = size_t(src - srcinit) + offset;
+          equalsigns = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += b.compress_block(badcharmask | (~uint64_t(0) << offset),
+                                        bufferptr);
+          break;
+        }
+      }
       src += 64;
       if (badcharmask != 0) {
         bufferptr += b.compress_block(badcharmask, bufferptr);
@@ -44309,6 +47125,22 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     }
   }
 
+  if (ignore_garbage && equalsigns == 0) {
+    const chartype *equal = src;
+    while (equal < srcend && *equal != '=') {
+      equal++;
+    }
+    if (equal < srcend) {
+      equallocation = size_t(equal - srcinit);
+      equalsigns = 1;
+      srclen = equallocation;
+      full_input_length = equallocation + 1;
+      if (srclen == 0) {
+        return {SUCCESS, full_input_length, 0};
+      }
+      srcend = equal;
+    }
+  }
   char *buffer_start = buffer;
   // Optimization note: if this is almost full, then it is worth our
   // time, otherwise, we should just decode directly.
@@ -44323,7 +47155,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
       }
-      bufferptr += (val <= 63);
+      bufferptr += (val <= 63 && scalar::base64::is_eight_byte(*src));
       src++;
     }
   }
@@ -44378,7 +47210,8 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
           src--;
         }
       } else {
-        while (to_base64[uint8_t(*(src - 1))] >= 64) {
+        while (!scalar::base64::is_eight_byte(*(src - 1)) ||
+               to_base64[uint8_t(*(src - 1))] >= 64) {
           src--;
         }
       }
@@ -44421,7 +47254,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 
 } // namespace base64
@@ -45580,35 +48413,9 @@ rvv_utf32_store_utf16_m4(uint16_t *dst, vuint32m4_t utf32, size_t vl,
 /* end file src\rvv\rvv_helpers.inl.cpp */
 
 /* begin file src\rvv\rvv_length_from.inl.cpp */
-#if SIMDUTF_FEATURE_UTF16
-simdutf_warn_unused size_t
-implementation::count_utf16le(const char16_t *src, size_t len) const noexcept {
-  return utf32_length_from_utf16le(src, len);
-}
-
-simdutf_warn_unused size_t
-implementation::count_utf16be(const char16_t *src, size_t len) const noexcept {
-  return utf32_length_from_utf16be(src, len);
-}
-#endif // SIMDUTF_FEATURE_UTF16
-
 #if SIMDUTF_FEATURE_UTF8
-simdutf_warn_unused size_t
-implementation::count_utf8(const char *src, size_t len) const noexcept {
-  return utf32_length_from_utf8(src, len);
-}
-#endif // SIMDUTF_FEATURE_UTF8
-
-#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
-simdutf_warn_unused size_t implementation::latin1_length_from_utf8(
-    const char *src, size_t len) const noexcept {
-  return utf32_length_from_utf8(src, len);
-}
-#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
-
-#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_UTF32
-simdutf_warn_unused size_t implementation::utf32_length_from_utf8(
-    const char *src, size_t len) const noexcept {
+simdutf_really_inline static size_t rvv_utf32_length_from_utf8(const char *src,
+                                                               size_t len) {
   size_t count = 0;
   for (size_t vl; len > 0; len -= vl, src += vl) {
     vl = __riscv_vsetvl_e8m8(len);
@@ -45618,9 +48425,28 @@ simdutf_warn_unused size_t implementation::utf32_length_from_utf8(
   }
   return count;
 }
-#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_UTF32
 
-#if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32
+simdutf_warn_unused size_t
+implementation::count_utf8(const char *src, size_t len) const noexcept {
+  return rvv_utf32_length_from_utf8(src, len);
+}
+#endif // SIMDUTF_FEATURE_UTF8
+
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
+simdutf_warn_unused size_t implementation::latin1_length_from_utf8(
+    const char *src, size_t len) const noexcept {
+  return rvv_utf32_length_from_utf8(src, len);
+}
+#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
+
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
+simdutf_warn_unused size_t implementation::utf32_length_from_utf8(
+    const char *src, size_t len) const noexcept {
+  return rvv_utf32_length_from_utf8(src, len);
+}
+#endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
+
+#if SIMDUTF_FEATURE_UTF16
 template <simdutf_ByteFlip bflip>
 simdutf_really_inline static size_t
 rvv_utf32_length_from_utf16(const char16_t *src, size_t len) {
@@ -45637,19 +48463,31 @@ rvv_utf32_length_from_utf16(const char16_t *src, size_t len) {
   return count;
 }
 
-simdutf_warn_unused size_t implementation::utf32_length_from_utf16le(
-    const char16_t *src, size_t len) const noexcept {
+simdutf_warn_unused size_t
+implementation::count_utf16le(const char16_t *src, size_t len) const noexcept {
   return rvv_utf32_length_from_utf16<simdutf_ByteFlip::NONE>(src, len);
 }
 
-simdutf_warn_unused size_t implementation::utf32_length_from_utf16be(
-    const char16_t *src, size_t len) const noexcept {
+simdutf_warn_unused size_t
+implementation::count_utf16be(const char16_t *src, size_t len) const noexcept {
   if (supports_zvbb())
     return rvv_utf32_length_from_utf16<simdutf_ByteFlip::ZVBB>(src, len);
   else
     return rvv_utf32_length_from_utf16<simdutf_ByteFlip::V>(src, len);
 }
-#endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32
+#endif // SIMDUTF_FEATURE_UTF16
+
+#if SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
+simdutf_warn_unused size_t implementation::utf32_length_from_utf16le(
+    const char16_t *src, size_t len) const noexcept {
+  return count_utf16le(src, len);
+}
+
+simdutf_warn_unused size_t implementation::utf32_length_from_utf16be(
+    const char16_t *src, size_t len) const noexcept {
+  return count_utf16be(src, len);
+}
+#endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
@@ -47662,13 +50500,11 @@ namespace {
 #endif
 using namespace simd;
 
-#if SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||                \
-    SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline bool is_ascii(const simd8x64<uint8_t> &input) {
   return input.reduce_or().is_ascii();
 }
-#endif // SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||
-       // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline simd8<bool>
@@ -47682,7 +50518,7 @@ must_be_2_3_continuation(const simd8<uint8_t> prev2,
 }
 #endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
-#if SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 && (SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_LATIN1)
 /* begin file src\westmere\internal\loader.cpp */
 namespace internal {
 namespace westmere {
@@ -47742,6 +50578,7 @@ inline void write_v_u16_11bits_to_utf8(const __m128i v_u16, char *&utf8_output,
   utf8_output += row[0];
 }
 
+#if SIMDUTF_FEATURE_LATIN1
 inline void write_v_u16_11bits_to_utf8(const __m128i v_u16, char *&utf8_output,
                                        const __m128i v_0000,
                                        const __m128i v_ff80) {
@@ -47754,12 +50591,14 @@ inline void write_v_u16_11bits_to_utf8(const __m128i v_u16, char *&utf8_output,
   write_v_u16_11bits_to_utf8(v_u16, utf8_output, one_byte_bytemask,
                              one_byte_bitmask);
 }
+#endif // SIMDUTF_FEATURE_LATIN1
 /* end file src\westmere\internal\write_v_u16_11bits_to_utf8.cpp */
 
 } // namespace westmere
 } // namespace internal
 /* end file src\westmere\internal\loader.cpp */
-#endif // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 && (SIMDUTF_FEATURE_UTF16 ||
+       // SIMDUTF_FEATURE_LATIN1)
 
 #if SIMDUTF_FEATURE_UTF16
 /* begin file src\westmere\sse_utf16fix.cpp */
@@ -47893,7 +50732,7 @@ sse_convert_latin1_to_utf8(const char *latin_input,
   // each latin1 takes 1-2 utf8 bytes
   // slow path writes useful 8-15 bytes twice (eagerly writes 16 bytes and then
   // adjust the pointer) so the last write can exceed the utf8_output size by
-  // 8-1 bytes by reserving 8 extra input bytes, we expect the output to have
+  // 8 bytes by reserving 8 extra input bytes, we expect the output to have
   // 8-16 bytes free
   while (end - latin_input >= 16 + 8) {
     // Load 16 Latin1 characters (16 bytes) into a 128-bit register
@@ -48035,7 +50874,7 @@ size_t convert_masked_utf8_to_utf16(const char *input,
   const __m128i in = _mm_loadu_si128((__m128i *)input);
   const uint16_t input_utf8_end_of_code_point_mask =
       utf8_end_of_code_point_mask & 0xfff;
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process the data in chunks of 12 bytes.
     // Note: using 16 bytes is unsafe, see issue_ossfuzz_71218
     __m128i ascii_first = _mm_cvtepu8_epi16(in);
@@ -48234,7 +51073,7 @@ size_t convert_masked_utf8_to_utf32(const char *input,
   const __m128i in = _mm_loadu_si128((__m128i *)input);
   const uint16_t input_utf8_end_of_code_point_mask =
       utf8_end_of_code_point_mask & 0xfff;
-  if (utf8_end_of_code_point_mask == 0xfff) {
+  if ((utf8_end_of_code_point_mask & 0xfff) == 0xfff) {
     // We process the data in chunks of 12 bytes.
     _mm_storeu_si128(reinterpret_cast<__m128i *>(utf32_output),
                      _mm_cvtepu8_epi32(in));
@@ -48357,63 +51196,29 @@ size_t convert_masked_utf8_to_utf32(const char *input,
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\westmere\sse_convert_utf8_to_latin1.cpp */
-// depends on "tables/utf8_to_utf16_tables.h"
+// depends on "tables/utf8_to_latin1_tables.h"
 
-// Convert up to 12 bytes from utf8 to latin1 using a mask indicating the
-// end of the code points. Only the least significant 12 bits of the mask
-// are accessed.
-// It returns how many bytes were consumed (up to 12).
-size_t convert_masked_utf8_to_latin1(const char *input,
-                                     uint64_t utf8_end_of_code_point_mask,
-                                     char *&latin1_output) {
-  // we use an approach where we try to process up to 12 input bytes.
-  // Why 12 input bytes and not 16? Because we are concerned with the size of
-  // the lookup tables. Also 12 is nicely divisible by two and three.
-  //
-  //
-  // Optimization note: our main path below is load-latency dependent. Thus it
-  // is maybe beneficial to have fast paths that depend on branch prediction but
-  // have less latency. This results in more instructions but, potentially, also
-  // higher speeds.
-  //
-  const __m128i in = _mm_loadu_si128((__m128i *)input);
-  const uint16_t input_utf8_end_of_code_point_mask =
-      utf8_end_of_code_point_mask &
-      0xfff; // we are only processing 12 bytes in case it is not all ASCII
-  if (utf8_end_of_code_point_mask == 0xfff) {
-    // We process the data in chunks of 12 bytes.
-    _mm_storeu_si128(reinterpret_cast<__m128i *>(latin1_output), in);
-    latin1_output += 12; // We wrote 12 characters.
-    return 12;           // We consumed 12 bytes.
-  }
-  /// We do not have a fast path available, so we fallback.
-  const uint8_t idx =
-      tables::utf8_to_utf16::utf8bigindex[input_utf8_end_of_code_point_mask][0];
-  const uint8_t consumed =
-      tables::utf8_to_utf16::utf8bigindex[input_utf8_end_of_code_point_mask][1];
-  // this indicates an invalid input:
-  if (idx >= 64) {
-    return consumed;
-  }
-  // Here we should have (idx < 64), if not, there is a bug in the validation or
-  // elsewhere. SIX (6) input code-code units this is a relatively easy scenario
-  // we process SIX (6) input code-code units. The max length in bytes of six
-  // code code units spanning between 1 and 2 bytes each is 12 bytes. On
-  // processors where pdep/pext is fast, we might be able to use a small lookup
-  // table.
-  const __m128i sh =
-      _mm_loadu_si128((const __m128i *)tables::utf8_to_utf16::shufutf8[idx]);
-  const __m128i perm = _mm_shuffle_epi8(in, sh);
-  const __m128i ascii = _mm_and_si128(perm, _mm_set1_epi16(0x7f));
-  const __m128i highbyte = _mm_and_si128(perm, _mm_set1_epi16(0x1f00));
-  __m128i composed = _mm_or_si128(ascii, _mm_srli_epi16(highbyte, 2));
-  const __m128i latin1_packed = _mm_packus_epi16(composed, composed);
-  // writing 8 bytes even though we only care about the first 6 bytes.
-  // performance note: it would be faster to use _mm_storeu_si128, we should
-  // investigate.
-  _mm_storel_epi64((__m128i *)latin1_output, latin1_packed);
-  latin1_output += 6; // We wrote 6 bytes.
-  return consumed;
+simdutf_really_inline size_t convert_1_2_byte_utf8_to_latin1_16(
+    const char *input, uint16_t leading_mask, char *latin1_output) {
+  const __m128i in = _mm_loadu_si128(reinterpret_cast<const __m128i *>(input));
+  const __m128i next =
+      _mm_loadu_si128(reinterpret_cast<const __m128i *>(input + 1));
+  const __m128i combined = _mm_or_si128(
+      _mm_and_si128(_mm_slli_epi16(in, 6), _mm_set1_epi8(char(0xc0))),
+      _mm_and_si128(next, _mm_set1_epi8(0x3f)));
+  const __m128i value =
+      _mm_blendv_epi8(in, combined, _mm_and_si128(in, _mm_add_epi8(in, in)));
+  const uint8_t lo = uint8_t(leading_mask);
+  const uint8_t hi = uint8_t(leading_mask >> 8);
+  const __m128i shuffle = _mm_set_epi64x(
+      int64_t(tables::utf8_to_latin1::pack_8[hi] + 0x0808080808080808),
+      int64_t(tables::utf8_to_latin1::pack_8[lo]));
+  const __m128i packed = _mm_shuffle_epi8(value, shuffle);
+  const size_t lo_count = count_ones(lo);
+  _mm_storel_epi64(reinterpret_cast<__m128i *>(latin1_output), packed);
+  _mm_storel_epi64(reinterpret_cast<__m128i *>(latin1_output + lo_count),
+                   _mm_unpackhi_epi64(packed, packed));
+  return lo_count + count_ones(hi);
 }
 /* end file src\westmere\sse_convert_utf8_to_latin1.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
@@ -50550,6 +53355,19 @@ public:
   }
 
 public:
+  simdutf_really_inline uint64_t equal_sign_mask() const {
+    const __m128i equal = _mm_set1_epi8('=');
+    const uint64_t m0 =
+        uint16_t(_mm_movemask_epi8(_mm_cmpeq_epi8(chunks[0], equal)));
+    const uint64_t m1 =
+        uint16_t(_mm_movemask_epi8(_mm_cmpeq_epi8(chunks[1], equal)));
+    const uint64_t m2 =
+        uint16_t(_mm_movemask_epi8(_mm_cmpeq_epi8(chunks[2], equal)));
+    const uint64_t m3 =
+        uint16_t(_mm_movemask_epi8(_mm_cmpeq_epi8(chunks[3], equal)));
+    return m0 | (m1 << 16) | (m2 << 32) | (m3 << 48);
+  }
+
   simdutf_really_inline void copy_block(char *output) {
     _mm_storeu_si128(reinterpret_cast<__m128i *>(output), chunks[0]);
     _mm_storeu_si128(reinterpret_cast<__m128i *>(output + 16), chunks[1]);
@@ -50768,6 +53586,110 @@ public:
     base64_decode<exact>(out + 36, chunks[3]);
   }
 };
+
+// One bit per byte of the 16 bytes at p: set if the byte is > 0x20 (signed,
+// like the scalar code). spaces holds 0x20 in every byte.
+simdutf_really_inline uint16_t sse_above_space_mask(const char *p,
+                                                    __m128i spaces) {
+  __m128i data = _mm_loadu_si128(reinterpret_cast<const __m128i *>(p));
+  return static_cast<uint16_t>(_mm_movemask_epi8(_mm_cmpgt_epi8(data, spaces)));
+}
+
+simdutf_warn_unused size_t sse_binary_length_from_base64(const char *input,
+                                                         size_t length) {
+  // Inputs this long count eight blocks per step in the vector domain.
+  constexpr size_t vector_count_threshold = 128;
+  // Inputs this long are first aligned to 16 bytes. An unaligned 16-byte
+  // load straddles two cache lines every fourth block; that costs nothing
+  // measurable while the data is in L1 or L2, but about 5% once it comes
+  // from further out. The head costs one masked block, so the threshold
+  // only needs to keep it off short inputs; it matches haswell.
+  constexpr size_t align_threshold = 1024;
+
+  size_t count = 0;
+  const char *ptr = input;
+  const char *end = input + length;
+
+  const __m128i spaces = _mm_set1_epi8(0x20);
+  // The hint keeps the short-input path straight-line; it costs the long
+  // path one taken jump per call.
+  if (simdutf_unlikely(length >= vector_count_threshold)) {
+    if (length >= align_threshold) {
+      // Bytes up to the next 16-byte boundary, 0..15.
+      const size_t head = (16 - (reinterpret_cast<uintptr_t>(ptr) & 15)) & 15;
+      if (head != 0) {
+        count += count_ones(sse_above_space_mask(ptr, spaces) &
+                            ((uint32_t(1) << head) - 1));
+        ptr += head;
+      }
+    }
+    // Count eight blocks per step; at least 128 bytes remain, so the loop
+    // runs at least once. Each compare yields 0 or -1 per byte; the sum of
+    // eight is at least -8, so negating it gives per-byte counts of 0..8
+    // that psadbw adds into 64-bit lanes. This replaces a pmovmskb, a popcnt
+    // and an add per block.
+    const __m128i zero = _mm_setzero_si128();
+    __m128i sums = zero;
+    do {
+      const __m128i *p = reinterpret_cast<const __m128i *>(ptr);
+      __m128i neg = _mm_cmpgt_epi8(_mm_loadu_si128(p), spaces);
+      for (size_t i = 1; i < 8; i++) {
+        neg = _mm_add_epi8(neg, _mm_cmpgt_epi8(_mm_loadu_si128(p + i), spaces));
+      }
+      sums = _mm_add_epi64(sums, _mm_sad_epu8(_mm_sub_epi8(zero, neg), zero));
+      ptr += 128;
+    } while (size_t(end - ptr) >= 128);
+    count +=
+        size_t(_mm_extract_epi64(sums, 0)) + size_t(_mm_extract_epi64(sums, 1));
+  }
+
+  // Whole blocks left over: at most seven after the loop above, or up to
+  // seven for a short input. Four of them are counted together, with one
+  // popcount, as the generic code does.
+  if (size_t(end - ptr) >= 64) {
+    const uint64_t mask =
+        uint64_t(sse_above_space_mask(ptr, spaces)) |
+        (uint64_t(sse_above_space_mask(ptr + 16, spaces)) << 16) |
+        (uint64_t(sse_above_space_mask(ptr + 32, spaces)) << 32) |
+        (uint64_t(sse_above_space_mask(ptr + 48, spaces)) << 48);
+    count += count_ones(mask);
+    ptr += 64;
+  }
+  // When nothing is left (for example, for an input of exactly 64 bytes),
+  // skip the block loop and the tail checks.
+  if (ptr != end) {
+    while (size_t(end - ptr) >= 16) {
+      count += count_ones(sse_above_space_mask(ptr, spaces));
+      ptr += 16;
+    }
+
+    if (ptr != end) {
+      if (length >= 16) {
+        // Fewer than 16 bytes remain: count them in the last 16 bytes of the
+        // input, which end at the same place.
+        const size_t rest = size_t(end - ptr);
+        count += count_ones(uint32_t(sse_above_space_mask(end - 16, spaces)) >>
+                            (16 - rest));
+      } else {
+        do {
+          count += (*ptr > 0x20) ? 1 : 0;
+        } while (++ptr != end);
+      }
+    }
+  }
+
+  size_t padding = 0;
+  size_t pos = length;
+  while (pos > 0 && padding < 2) {
+    char c = input[--pos];
+    if (c == '=') {
+      padding++;
+    } else if (c > ' ') {
+      break;
+    }
+  }
+  return ((count - padding) * 3) / 4;
+}
 /* end file src\westmere\sse_base64.cpp */
 #endif // SIMDUTF_FEATURE_BASE64
 
@@ -51094,6 +54016,16 @@ struct utf8_checker {
     }
   }
 
+  // Checks a block that may overlap bytes already checked, given the register
+  // of input just before it. Each byte is checked against the same preceding
+  // bytes as before, so the overlapping bytes give the same result.
+  simdutf_really_inline void
+  check_overlapping_input(const simd8x64<uint8_t> &input,
+                          const simd8<uint8_t> prev_input) {
+    this->prev_input_block = prev_input;
+    this->check_next_input(input);
+  }
+
   // do not forget to call check_eof!
   simdutf_really_inline bool errors() const {
     return this->error.any_bits_set_anywhere();
@@ -51181,6 +54113,42 @@ namespace westmere {
 namespace {
 namespace utf8_validation {
 
+// Checks the bytes from idx on, after the last full block. When the bytes
+// before the window (the last 64 bytes of the input) fill a register, the
+// window is checked in place: the bytes that the last full block already
+// checked are checked again with the same preceding bytes, so they give the
+// same result. An ASCII tail cannot start or finish a multibyte character, so
+// it only needs check_eof(), which reports a character that the last full
+// block left incomplete. Shorter inputs copy the tail to the stack.
+template <class checker>
+simdutf_really_inline void check_remainder(checker &c, const uint8_t *input,
+                                           size_t length, size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  constexpr size_t width = sizeof(simd::simd8<uint8_t>);
+  static_assert(block == 8 * sizeof(uint64_t), "one mask bit per byte");
+  if (length >= block + width) {
+    // The window starts at or before idx: buf_block_reader leaves 1 to 64
+    // bytes, so 0 <= idx - start < 64.
+    const size_t start = length - block;
+    const simd::simd8x64<uint8_t> in(input + start);
+    // Bit i is set if byte start + i is not ASCII, so the bytes from idx on
+    // are the top length - idx bits. is_ascii() goes first because GCC, up
+    // to at least GCC 17, builds gteq_unsigned(0x80) from min and compare
+    // instead of one movemask, which costs ASCII tails about 0.5 ns.
+    if (!in.is_ascii() && (in.gteq_unsigned(0x80) >> (idx - start)) != 0) {
+      c.check_overlapping_input(in,
+                                simd::simd8<uint8_t>(input + start - width));
+    }
+  } else if (idx != length) {
+    // Only an empty input leaves no bytes. Its pointer may be null, and
+    // memcpy from a null pointer is undefined.
+    uint8_t buffer[block]{};
+    std::memcpy(buffer, input + idx, length - idx);
+    c.check_next_input(simd::simd8x64<uint8_t>(buffer));
+  }
+  c.check_eof();
+}
+
 /**
  * Validates that the string is actual UTF-8.
  */
@@ -51188,17 +54156,19 @@ template <class checker>
 bool generic_validate_utf8(const uint8_t *input, size_t length) {
   checker c{};
   buf_block_reader<64> reader(input, length);
+  size_t next_check = 1024;
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
-    c.check_next_input(in);
+    if (!c.check_next_input(in) &&
+        simdutf_unlikely(reader.block_index() >= next_check)) {
+      if (c.errors()) {
+        return false;
+      }
+      next_check = reader.block_index() + 1024;
+    }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   return !c.errors();
 }
 
@@ -51207,6 +54177,7 @@ bool generic_validate_utf8(const char *input, size_t length) {
       reinterpret_cast<const uint8_t *>(input), length);
 }
 
+#if SIMDUTF_FEATURE_UTF8
 /**
  * Validates that the string is actual UTF-8 and stops on errors.
  */
@@ -51222,6 +54193,7 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
       if (count != 0) {
         count--;
       } // Sometimes the error is only detected in the next chunk
+      SIMDUTF_VZEROUPPER();
       result res = scalar::utf8::rewind_and_validate_with_errors(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -51231,16 +54203,12 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
     reader.advance();
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   if (c.errors()) {
     if (count != 0) {
       count--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -51270,6 +54238,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
     simd::simd8x64<uint8_t> in(reader.full_block());
     block_counts last_counts = c.check_next_input_with_counts(in);
     if (c.errors()) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -51289,6 +54258,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   reader.advance();
   c.check_eof();
   if (c.errors()) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -51303,11 +54273,12 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   }
 }
 
-simdutf_really_inline utf8_result
+simdutf_unused simdutf_really_inline utf8_result
 generic_validate_utf8_with_counts(const char *input, size_t length) {
   return generic_validate_utf8_with_counts<utf8_segmenter>(
       reinterpret_cast<const uint8_t *>(input), length);
 }
+#endif // SIMDUTF_FEATURE_UTF8
 
 } // namespace utf8_validation
 } // unnamed namespace
@@ -51322,12 +54293,58 @@ namespace westmere {
 namespace {
 namespace ascii_validation {
 
+template <typename T> simdutf_really_inline T load_bytes_as(const uint8_t *p) {
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
+// Returns true if the n bytes at p are all ASCII, reading only those bytes.
+// The validators use it on the last, partial block instead of copying that
+// block to the stack, which would stall the vector load of the copy.
+simdutf_really_inline bool tail_is_ascii(const uint8_t *p, size_t n) {
+  uint64_t acc = 0;
+  if (n >= 16) {
+    for (size_t i = 0; i + 16 < n; i += 16) {
+      acc |=
+          load_bytes_as<uint64_t>(p + i) | load_bytes_as<uint64_t>(p + i + 8);
+    }
+    acc |= load_bytes_as<uint64_t>(p + n - 16) |
+           load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 8) {
+    acc = load_bytes_as<uint64_t>(p) | load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 4) {
+    acc = load_bytes_as<uint32_t>(p) | load_bytes_as<uint32_t>(p + n - 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      acc |= p[i];
+    }
+  }
+  return (acc & 0x8080808080808080) == 0;
+}
+
+// Like tail_is_ascii(buf + idx, len - idx), for the remainder that
+// buf_block_reader leaves at idx (1 to 64 bytes, unless len is 0). The caller
+// must already know that the bytes before idx are ASCII. Inputs of at least
+// one block are checked with one load of their last block instead, which
+// overlaps bytes that were already checked: a non-ASCII byte there can only be
+// at or after idx.
+simdutf_really_inline bool remainder_is_ascii(const uint8_t *buf, size_t len,
+                                              size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  if (len >= block) {
+    return simd::simd8x64<uint8_t>(buf + len - block).is_ascii();
+  }
+  return tail_is_ascii(buf + idx, len - idx);
+}
+
 result generic_validate_ascii_with_errors(const char *input, size_t length) {
   buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
   size_t count{0};
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
     if (!in.is_ascii()) {
+      SIMDUTF_VZEROUPPER();
       result res = scalar::ascii::validate_with_errors(
           reinterpret_cast<const char *>(input + count), length - count);
       return result(res.error, count + res.count);
@@ -51336,16 +54353,14 @@ result generic_validate_ascii_with_errors(const char *input, size_t length) {
 
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  if (!in.is_ascii()) {
-    result res = scalar::ascii::validate_with_errors(
-        reinterpret_cast<const char *>(input + count), length - count);
-    return result(res.error, count + res.count);
-  } else {
+  if (remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                         reader.block_index())) {
     return result(error_code::SUCCESS, length);
   }
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::ascii::validate_with_errors(
+      reinterpret_cast<const char *>(input + count), length - count);
+  return result(res.error, count + res.count);
 }
 
 bool generic_validate_ascii(const char *input, size_t length) {
@@ -51357,10 +54372,8 @@ bool generic_validate_ascii(const char *input, size_t length) {
     }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  return in.is_ascii();
+  return remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                            reader.block_index());
 }
 
 } // namespace ascii_validation
@@ -51372,82 +54385,6 @@ bool generic_validate_ascii(const char *input, size_t length) {
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
   // transcoding from UTF-8 to UTF-16
-/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
-namespace simdutf {
-namespace westmere {
-namespace {
-namespace utf8_to_utf16 {
-
-using namespace simd;
-
-template <endianness endian>
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char16_t *utf16_output) noexcept {
-  // The implementation is not specific to haswell and should be moved to the
-  // generic directory.
-  size_t pos = 0;
-  char16_t *start{utf16_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    // this loop could be unrolled further. For example, we could process the
-    // mask far more than 64 bytes.
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf16<endian>(utf16_output);
-      utf16_output += 64;
-      pos += 64;
-    } else {
-      // Slow path. We hope that the compiler will recognize that this is a slow
-      // path. Anything that is not a continuation mask is a 'leading byte',
-      // that is, the start of a new code point.
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      // The *start* of code points is not so useful, rather, we want the *end*
-      // of code points.
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times when using solely
-      // the slow/regular path, and at least four times if there are fast paths.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        //
-        // Thus we may allow convert_masked_utf8_to_utf16 to process
-        // more bytes at a time under a fast-path mode where 16 bytes
-        // are consumed at once (e.g., when encountering ASCII).
-        size_t consumed = convert_masked_utf8_to_utf16<endian>(
-            input + pos, utf8_end_of_code_point_mask, utf16_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
-    }
-  }
-  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
-      input + pos, size - pos, utf16_output);
-  return utf16_output - start;
-}
-
-} // namespace utf8_to_utf16
-} // unnamed namespace
-} // namespace westmere
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8_to_utf16\utf8_to_utf16.h */
 namespace simdutf {
 namespace westmere {
@@ -51577,8 +54514,46 @@ struct validating_transcoder {
   }
 
   template <endianness endian>
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char16_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf16<endian>(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf16<endian>(output + (pos - start) -
+                                       (pos - (size - 64)));
+    return size - start;
+  }
+
+  template <endianness endian>
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert<endian>(in, size, utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -51592,7 +54567,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -51601,6 +54576,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf16<endian>(utf16_output);
         utf16_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -51619,7 +54597,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -51653,20 +54631,29 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany = scalar::utf8_to_utf16::convert<endian>(
-          in + pos, size - pos, utf16_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf16_output += howmany;
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return utf16_output - start;
     }
-    return utf16_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany = scalar::utf8_to_utf16::convert<endian>(
+        in + pos, size - pos, utf16_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf16_output + howmany - start;
   }
 
   template <endianness endian>
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert_with_errors<endian>(in, size,
+                                                                utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -51680,7 +54667,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -51711,6 +54698,7 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res =
               scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
                   pos, in + pos, size - pos, utf16_output);
@@ -51745,30 +54733,25 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf16_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
+        pos, in + pos, size - pos, utf16_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf16_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf16_output += res.count;
     return result(error_code::SUCCESS, utf16_output - start);
   }
 
@@ -51782,6 +54765,89 @@ struct validating_transcoder {
 } // namespace westmere
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf16\utf8_to_utf16.h */
+/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
+namespace simdutf {
+namespace westmere {
+namespace {
+namespace utf8_to_utf16 {
+
+using namespace simd;
+
+template <endianness endian>
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char16_t *utf16_output) noexcept {
+  // The implementation is not specific to haswell and should be moved to the
+  // generic directory.
+  size_t pos = 0;
+  char16_t *start{utf16_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    // this loop could be unrolled further. For example, we could process the
+    // mask far more than 64 bytes.
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf16<endian>(utf16_output);
+      utf16_output += 64;
+      pos += 64;
+    } else {
+      // Slow path. We hope that the compiler will recognize that this is a slow
+      // path. Anything that is not a continuation mask is a 'leading byte',
+      // that is, the start of a new code point.
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      // The *start* of code points is not so useful, rather, we want the *end*
+      // of code points.
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      // We process in blocks of up to 12 bytes except possibly
+      // for fast paths which may process up to 16 bytes. For the
+      // slow path to work, we should have at least 12 input bytes left.
+      size_t max_starting_point = (pos + 64) - 12;
+      // Next loop is going to run at least five times when using solely
+      // the slow/regular path, and at least four times if there are fast paths.
+      while (pos < max_starting_point) {
+        // Performance note: our ability to compute 'consumed' and
+        // then shift and recompute is critical. If there is a
+        // latency of, say, 4 cycles on getting 'consumed', then
+        // the inner loop might have a total latency of about 6 cycles.
+        // Yet we process between 6 to 12 inputs bytes, thus we get
+        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
+        // for this section of the code. Hence, there is a limit
+        // to how much we can further increase this latency before
+        // it seriously harms performance.
+        //
+        // Thus we may allow convert_masked_utf8_to_utf16 to process
+        // more bytes at a time under a fast-path mode where 16 bytes
+        // are consumed at once (e.g., when encountering ASCII).
+        size_t consumed = convert_masked_utf8_to_utf16<endian>(
+            input + pos, utf8_end_of_code_point_mask, utf16_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+      // At this point there may remain between 0 and 12 bytes in the
+      // 64-byte block. These bytes will be processed again. So we have an
+      // 80% efficiency (in the worst case). In practice we expect an
+      // 85% to 90% efficiency.
+    }
+  }
+  const size_t ascii = validating_transcoder::convert_ascii_tail<endian>(
+      input, pos, size, utf16_output);
+  pos += ascii;
+  utf16_output += ascii;
+  if (pos == size) {
+    return utf16_output - start;
+  }
+  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
+      input + pos, size - pos, utf16_output);
+  return utf16_output - start;
+}
+
+} // namespace utf8_to_utf16
+} // unnamed namespace
+} // namespace westmere
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8\utf16_length_from_utf8_bytemask.h */
 namespace simdutf {
 namespace westmere {
@@ -51879,50 +54945,6 @@ simdutf_really_inline size_t convert_with_replacement_via(
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
-/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
-namespace simdutf {
-namespace westmere {
-namespace {
-namespace utf8_to_utf32 {
-
-using namespace simd;
-
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char32_t *utf32_output) noexcept {
-  size_t pos = 0;
-  char32_t *start{utf32_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf32(utf32_output);
-      utf32_output += 64;
-      pos += 64;
-    } else {
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      size_t max_starting_point = (pos + 64) - 12;
-      while (pos < max_starting_point) {
-        size_t consumed = convert_masked_utf8_to_utf32(
-            input + pos, utf8_end_of_code_point_mask, utf32_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-    }
-  }
-  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
-                                                       utf32_output);
-  return utf32_output - start;
-}
-
-} // namespace utf8_to_utf32
-} // unnamed namespace
-} // namespace westmere
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 /* begin file src\generic\utf8_to_utf32\utf8_to_utf32.h */
 namespace simdutf {
 namespace westmere {
@@ -52051,22 +55073,58 @@ struct validating_transcoder {
     this->error |= check_multibyte_lengths(input, prev_input, sc);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char32_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf32(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf32(output + (pos - start) - (pos - (size - 64)));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 words when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
-    // back from the end counting 16 leading bytes, to give us a good margin.
+    // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
     size_t margin = size;
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -52075,6 +55133,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf32(utf32_output);
         utf32_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -52093,7 +55154,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // we have an error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -52127,25 +55188,32 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf32_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return utf32_output - start;
     }
-    return utf32_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf32_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert_with_errors(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -52153,7 +55221,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -52181,6 +55249,7 @@ struct validating_transcoder {
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
         if (errors() || (utf8_continuation_mask & 1)) {
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, utf32_output);
           res.count += pos;
@@ -52214,22 +55283,24 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf32_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, utf32_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf32_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf32_output += res.count;
     return result(error_code::SUCCESS, utf32_output - start);
   }
 
@@ -52243,6 +55314,57 @@ struct validating_transcoder {
 } // namespace westmere
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf32\utf8_to_utf32.h */
+/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
+namespace simdutf {
+namespace westmere {
+namespace {
+namespace utf8_to_utf32 {
+
+using namespace simd;
+
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char32_t *utf32_output) noexcept {
+  size_t pos = 0;
+  char32_t *start{utf32_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf32(utf32_output);
+      utf32_output += 64;
+      pos += 64;
+    } else {
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      size_t max_starting_point = (pos + 64) - 12;
+      while (pos < max_starting_point) {
+        size_t consumed = convert_masked_utf8_to_utf32(
+            input + pos, utf8_end_of_code_point_mask, utf32_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+    }
+  }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(input, pos, size, utf32_output);
+  pos += ascii;
+  utf32_output += ascii;
+  if (pos == size) {
+    return utf32_output - start;
+  }
+  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
+                                                       utf32_output);
+  return utf32_output - start;
+}
+
+} // namespace utf8_to_utf32
+} // unnamed namespace
+} // namespace westmere
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 /* begin file src\generic\utf32.h */
 #include <limits>
 
@@ -52392,7 +55514,8 @@ namespace utf8 {
 
 using namespace simd;
 
-simdutf_really_inline size_t count_code_points(const char *in, size_t size) {
+simdutf_unused simdutf_really_inline size_t count_code_points(const char *in,
+                                                              size_t size) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= size; pos += 64) {
@@ -52456,8 +55579,8 @@ count_code_points_bytemask(const char *in, size_t size) {
 }
 #endif // SIMDUTF_SIMD_HAS_BYTEMASK
 
-simdutf_really_inline size_t utf16_length_from_utf8(const char *in,
-                                                    size_t size) {
+simdutf_unused simdutf_really_inline size_t
+utf16_length_from_utf8(const char *in, size_t size) {
   size_t pos = 0;
   size_t count = 0;
   // This algorithm could no doubt be improved!
@@ -52820,13 +55943,19 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
 
-  while (input + simd16<uint16_t>::SIZE * 2 < end) {
+  // Each iteration gathers the high bytes of two registers into one byte
+  // register: N code units, one mask bit each.
+  constexpr size_t N = simd16<uint16_t>::SIZE;
+  static_assert(N == 16 || N == 32, "one mask bit per code unit");
+  using mask_t = std::conditional_t<N == 32, uint32_t, uint16_t>;
+  constexpr mask_t all = mask_t(~mask_t(0));
+
+  while (input + N <= end) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
     auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
+    auto in1 = simd16<uint16_t>(input + N / 2);
 
     // Function `utf16_gather_high_bytes` consumes two vectors of UTF-16
     // and yields a single vector having only higher bytes of characters.
@@ -52834,10 +55963,10 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
     // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
     const auto surrogates_wordmask = (in & v_f8) == v_d8;
-    const uint16_t surrogates_bitmask =
-        static_cast<uint16_t>(surrogates_wordmask.to_bitmask());
-    if (surrogates_bitmask == 0x0000) {
-      input += 16;
+    const mask_t surrogates_bitmask =
+        static_cast<mask_t>(surrogates_wordmask.to_bitmask());
+    if (surrogates_bitmask == 0) {
+      input += N;
     } else {
       // 2. We have some surrogates that have to be distinguished:
       //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
@@ -52847,36 +55976,36 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
       // V - non-surrogate code units
       //     V = not surrogates_wordmask
-      const uint16_t V = static_cast<uint16_t>(~surrogates_bitmask);
+      const mask_t V = static_cast<mask_t>(~surrogates_bitmask);
 
       // H - word-mask for high surrogates: the six highest bits are 0b1101'11
       const auto vH = (in & v_fc) == v_dc;
-      const uint16_t H = static_cast<uint16_t>(vH.to_bitmask());
+      const mask_t H = static_cast<mask_t>(vH.to_bitmask());
 
       // L - word mask for low surrogates
       //     L = not H and surrogates_wordmask
-      const uint16_t L = static_cast<uint16_t>(~H & surrogates_bitmask);
+      const mask_t L = static_cast<mask_t>(~H & surrogates_bitmask);
 
-      const uint16_t a = static_cast<uint16_t>(
+      const mask_t a = static_cast<mask_t>(
           L & (H >> 1)); // A low surrogate must be followed by high one.
                          // (A low surrogate placed in the 7th register's word
                          // is an exception we handle.)
-      const uint16_t b = static_cast<uint16_t>(
+      const mask_t b = static_cast<mask_t>(
           a << 1); // Just mark that the opinput - startite fact is hold,
                    // thanks to that we have only two masks for valid case.
-      const uint16_t c = static_cast<uint16_t>(
+      const mask_t c = static_cast<mask_t>(
           V | a | b); // Combine all the masks into the final one.
 
-      if (c == 0xffff) {
+      if (c == all) {
         // The whole input register contains valid UTF-16, i.e.,
         // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0x7fff) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
+        input += N;
+      } else if (c == all >> 1) {
+        // The N - 1 lower code units of the input register contain valid
+        // UTF-16. The last word may be either a low or high surrogate. In the
+        // next iteration we 1) check if the low surrogate is followed by a
+        // high one, 2) reject sole high surrogate.
+        input += N - 1;
       } else {
         return result(error_code::SURROGATE, input - start);
       }
@@ -52932,6 +56061,24 @@ namespace westmere {
 namespace {
 namespace utf8_to_latin1 {
 using namespace simd;
+
+simdutf_really_inline size_t convert_1_2_byte_utf8_block_to_latin1(
+    const char *in, uint64_t utf8_leading_mask, char *&latin1_output) {
+  size_t consumed = 64;
+  if (uint8_t(in[63]) >= 0xc0) {
+    utf8_leading_mask &= ~(uint64_t(1) << 63);
+    consumed = 63;
+  }
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in, uint16_t(utf8_leading_mask), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 16, uint16_t(utf8_leading_mask >> 16), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 32, uint16_t(utf8_leading_mask >> 32), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 48, uint16_t(utf8_leading_mask >> 48), latin1_output);
+  return consumed;
+}
 
 simdutf_really_inline simd8<uint8_t>
 check_special_cases(const simd8<uint8_t> input, const simd8<uint8_t> prev1) {
@@ -53040,14 +56187,51 @@ struct validating_transcoder {
     this->error |= check_special_cases(input, prev1);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store(reinterpret_cast<int8_t *>(output + (pos - start)));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store(reinterpret_cast<int8_t *>(output + (pos - start) -
+                                           (pos - (size - 64))));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert(in, size, latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 16 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -53056,8 +56240,8 @@ struct validating_transcoder {
       leading_byte += (int8_t(in[margin - 1]) >
                        -65); // twos complement of -65 is 1011 1111 ...
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
-    // leading byte.
+    // If the input is long enough, then we have that margin is the sixteenth
+    // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
       simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
@@ -53065,6 +56249,9 @@ struct validating_transcoder {
         input.store((int8_t *)latin1_output);
         latin1_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -53085,59 +56272,43 @@ struct validating_transcoder {
         uint64_t utf8_continuation_mask =
             input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                                // this case, we also have ASCII to account for.
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      latin1_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return latin1_output - start;
     }
-    return latin1_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return latin1_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert_with_errors(in, size,
+                                                         latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -53145,7 +56316,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -53175,62 +56346,35 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, latin1_output);
           res.count += pos;
           return res;
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, latin1_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, latin1_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        latin1_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    latin1_output += res.count;
     return result(error_code::SUCCESS, latin1_output - start);
   }
 
@@ -53255,19 +56399,18 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
                                            char *latin1_output) {
   size_t pos = 0;
   char *start{latin1_output};
-  // In the worst case, we have the haswell kernel which can cause an overflow
-  // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the last
-  // 16 bytes, and if the data is valid, then it is entirely safe because 16
-  // UTF-8 bytes generate much more than 8 bytes. However, you cannot generally
-  // assume that you have valid UTF-8 input, so we are going to go back from the
-  // end counting 8 leading bytes, to give us a good margin.
+  // The kernel can write up to 8 bytes past its output
+  // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the last
+  // 16 bytes, then it is entirely safe because 16 valid UTF-8 bytes generate
+  // at least 4 bytes. We go back from the end counting 8 leading bytes, which
+  // gives us a good margin.
   size_t leading_byte = 0;
   size_t margin = size;
   for (; margin > 0 && leading_byte < 8; margin--) {
     leading_byte += (int8_t(in[margin - 1]) >
                      -65); // twos complement of -65 is 1011 1111 ...
   }
-  // If the input is long enough, then we have that margin-1 is the eight last
+  // If the input is long enough, then we have that margin is the eighth last
   // leading byte.
   const size_t safety_margin = size - margin + 1; // to avoid overruns!
   while (pos + 64 + safety_margin <= size) {
@@ -53282,34 +56425,14 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
       uint64_t utf8_continuation_mask =
           input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                              // this case, we also have ASCII to account for.
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        size_t consumed = convert_masked_utf8_to_latin1(
-            in + pos, utf8_end_of_code_point_mask, latin1_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
+      pos += convert_1_2_byte_utf8_block_to_latin1(
+          in + pos, ~utf8_continuation_mask, latin1_output);
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(in, pos, size, latin1_output);
+  pos += ascii;
+  latin1_output += ascii;
   if (pos < size) {
     size_t howmany = scalar::utf8_to_latin1::convert_valid(in + pos, size - pos,
                                                            latin1_output);
@@ -53376,6 +56499,7 @@ simdutf_really_inline bool validate(const char32_t *input, size_t size) {
   return scalar::utf32::validate(input, end - input);
 }
 
+#if SIMDUTF_FEATURE_UTF32
 simdutf_really_inline result validate_with_errors(const char32_t *input,
                                                   size_t size) {
   if (simdutf_unlikely(size == 0)) {
@@ -53422,6 +56546,7 @@ simdutf_really_inline result validate_with_errors(const char32_t *input,
 
   return sr;
 }
+#endif // SIMDUTF_FEATURE_UTF32
 
 } // namespace utf32
 } // unnamed namespace
@@ -53481,7 +56606,10 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t equalsigns = ri.equalsigns;
   srclen = ri.srclen;
@@ -53494,11 +56622,11 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
   }
   const chartype *const srcinit = src;
   const char *const dstinit = dst;
-  const chartype *const srcend = src + srclen;
+  const chartype *srcend = src + srclen;
 
   constexpr size_t block_size = 6;
   static_assert(block_size >= 2, "block_size must be at least two");
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
   // A wide block store writes 4 bytes past its 48. That is safe when the next
   // store starts 48 bytes later. Pairs of clean blocks wide-store the first
@@ -53540,6 +56668,24 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER,
                 size_t(src - srcinit + error_offset), size_t(dst - dstinit)};
       }
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals = block64(src).equal_sign_mask();
+        if (equals != 0) {
+          const size_t offset = trailing_zeroes(equals);
+          equallocation = size_t(src - srcinit) + offset;
+          equalsigns = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += b.compress_block(badcharmask | (~uint64_t(0) << offset),
+                                        bufferptr);
+          break;
+        }
+      }
       src += 64;
       if (badcharmask != 0) {
         bufferptr += b.compress_block(badcharmask, bufferptr);
@@ -53564,6 +56710,22 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     }
   }
 
+  if (ignore_garbage && equalsigns == 0) {
+    const chartype *equal = src;
+    while (equal < srcend && *equal != '=') {
+      equal++;
+    }
+    if (equal < srcend) {
+      equallocation = size_t(equal - srcinit);
+      equalsigns = 1;
+      srclen = equallocation;
+      full_input_length = equallocation + 1;
+      if (srclen == 0) {
+        return {SUCCESS, full_input_length, 0};
+      }
+      srcend = equal;
+    }
+  }
   char *buffer_start = buffer;
   // Optimization note: if this is almost full, then it is worth our
   // time, otherwise, we should just decode directly.
@@ -53578,7 +56740,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
       }
-      bufferptr += (val <= 63);
+      bufferptr += (val <= 63 && scalar::base64::is_eight_byte(*src));
       src++;
     }
   }
@@ -53633,7 +56795,8 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
           src--;
         }
       } else {
-        while (to_base64[uint8_t(*(src - 1))] >= 64) {
+        while (!scalar::base64::is_eight_byte(*(src - 1)) ||
+               to_base64[uint8_t(*(src - 1))] >= 64) {
           src--;
         }
       }
@@ -53676,7 +56839,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 
 } // namespace base64
@@ -53779,8 +56942,9 @@ namespace westmere {
 namespace {
 namespace base64_lengths {
 
-simdutf_warn_unused size_t binary_length_from_base64(const char *input,
-                                                     size_t length) {
+// westmere has its own version of this overload.
+simdutf_unused simdutf_warn_unused size_t
+binary_length_from_base64(const char *input, size_t length) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= length; pos += 64) {
@@ -53843,9 +57007,448 @@ simdutf_warn_unused size_t binary_length_from_base64(const char16_t *input,
 /* end file src\generic\base64lengths.h */
 #endif // SIMDUTF_FEATURE_BASE64
 
+#if SIMDUTF_FEATURE_DETECT_ENCODING
+/* begin file src\westmere\sse_detect_encodings.cpp */
+namespace simdutf {
+namespace westmere {
+namespace {
+namespace encoding_detection {
+
+struct utf16le_checker {
+  uint64_t error = 0;
+  uint64_t prev_high = 0;
+
+  template <bool overlapping = false>
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m128i v_fc = _mm_set1_epi8(char(0xfc));
+    const __m128i v_d8 = _mm_set1_epi8(char(0xd8));
+    const __m128i v_dc = _mm_set1_epi8(char(0xdc));
+    const uint64_t odd = 0xaaaaaaaaaaaaaaaa;
+    uint64_t high = 0;
+    uint64_t low = 0;
+    for (size_t i = 0; i < 4; i++) {
+      const __m128i m = _mm_and_si128(in.chunks[i], v_fc);
+      high |= uint64_t(uint16_t(_mm_movemask_epi8(_mm_cmpeq_epi8(m, v_d8))))
+              << (16 * i);
+      low |= uint64_t(uint16_t(_mm_movemask_epi8(_mm_cmpeq_epi8(m, v_dc))))
+             << (16 * i);
+    }
+    high &= odd;
+    low &= odd;
+    const uint64_t carry = overlapping ? (low & 2) : prev_high;
+    error |= ((high << 2) | carry) ^ low;
+    prev_high = high >> 62;
+  }
+
+  simdutf_really_inline void check_ascii() {
+    error |= prev_high;
+    prev_high = 0;
+  }
+
+  simdutf_really_inline bool errors() const { return error != 0; }
+
+  simdutf_really_inline bool errors_at_eof() const {
+    return (error | prev_high) != 0;
+  }
+};
+
+struct utf32le_checker {
+  __m128i currentmax = _mm_setzero_si128();
+  __m128i currentoffsetmax = _mm_setzero_si128();
+
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m128i offset = _mm_set1_epi32(int32_t(0xffff2000));
+    const __m128i w0 = in.chunks[0];
+    const __m128i w1 = in.chunks[1];
+    const __m128i w2 = in.chunks[2];
+    const __m128i w3 = in.chunks[3];
+    currentmax =
+        _mm_max_epu32(currentmax, _mm_max_epu32(_mm_max_epu32(w0, w1),
+                                                _mm_max_epu32(w2, w3)));
+    currentoffsetmax =
+        _mm_max_epu32(currentoffsetmax,
+                      _mm_max_epu32(_mm_max_epu32(_mm_add_epi32(w0, offset),
+                                                  _mm_add_epi32(w1, offset)),
+                                    _mm_max_epu32(_mm_add_epi32(w2, offset),
+                                                  _mm_add_epi32(w3, offset))));
+  }
+
+  simdutf_really_inline bool errors() const {
+    const __m128i standardmax = _mm_set1_epi32(0x10ffff);
+    const __m128i standardoffsetmax = _mm_set1_epi32(int32_t(0xfffff7ff));
+    const __m128i too_large =
+        _mm_xor_si128(_mm_max_epu32(currentmax, standardmax), standardmax);
+    const __m128i surrogate = _mm_xor_si128(
+        _mm_max_epu32(currentoffsetmax, standardoffsetmax), standardoffsetmax);
+    const __m128i any = _mm_or_si128(too_large, surrogate);
+    return !_mm_testz_si128(any, any);
+  }
+};
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace westmere
+} // namespace simdutf
+/* end file src\westmere\sse_detect_encodings.cpp */
+/* begin file src\generic\detect_encodings.h */
+namespace simdutf {
+namespace westmere {
+namespace {
+namespace encoding_detection {
+
+struct checkers {
+  utf8_checker utf8{};
+  utf16le_checker utf16{};
+  utf32le_checker utf32{};
+
+  template <bool check_utf8, bool check_utf16, bool check_utf32>
+  simdutf_really_inline void check_block(const simd::simd8x64<uint8_t> &in) {
+    if constexpr (check_utf8) {
+      const bool ascii = utf8.check_next_input(in);
+      if constexpr (check_utf16) {
+        if (ascii) {
+          utf16.check_ascii();
+        } else {
+          utf16.check(in);
+        }
+      }
+    } else if constexpr (check_utf16) {
+      utf16.check(in);
+    }
+    if constexpr (check_utf32) {
+      utf32.check(in);
+    }
+  }
+
+  // Returns the subset of 'active' whose checks have not failed so far.
+  simdutf_really_inline int still_valid(int active) const {
+    if ((active & encoding_type::UTF8) && utf8.errors()) {
+      active &= ~encoding_type::UTF8;
+    }
+    if ((active & encoding_type::UTF16_LE) && utf16.errors()) {
+      active &= ~encoding_type::UTF16_LE;
+    }
+    if ((active & encoding_type::UTF32_LE) && utf32.errors()) {
+      active &= ~encoding_type::UTF32_LE;
+    }
+    return active;
+  }
+};
+
+// Copies 1 to 63 bytes with overlapping fixed-size copies, which compilers
+// inline, instead of a call to memcpy.
+simdutf_really_inline void copy_short(uint8_t *dst, const uint8_t *src,
+                                      size_t n) {
+  if (n >= 32) {
+    std::memcpy(dst, src, 32);
+    std::memcpy(dst + n - 32, src + n - 32, 32);
+  } else if (n >= 16) {
+    std::memcpy(dst, src, 16);
+    std::memcpy(dst + n - 16, src + n - 16, 16);
+  } else if (n >= 8) {
+    std::memcpy(dst, src, 8);
+    std::memcpy(dst + n - 8, src + n - 8, 8);
+  } else if (n >= 4) {
+    std::memcpy(dst, src, 4);
+    std::memcpy(dst + n - 4, src + n - 4, 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      dst[i] = src[i];
+    }
+  }
+}
+
+// How often check_blocks looks for encodings that have failed.
+constexpr size_t stride = 16 * 64;
+
+// Checks the full 64-byte blocks starting before 'end', from 'idx' on, for the
+// encodings in 'active' (the template parameters may include more). Every
+// 1024 bytes and at the end, it removes from 'active' the encodings that have
+// failed, and returns if there are any, so that the caller stops checking
+// them. Returns the index of the first block that was not checked.
+template <bool check_utf8, bool check_utf16, bool check_utf32>
+size_t check_blocks(checkers &c, const uint8_t *input, size_t idx, size_t end,
+                    int &active) {
+  while (true) {
+    const size_t stop = (end - idx > stride) ? idx + stride : end;
+    for (; idx < stop; idx += 64) {
+      const simd::simd8x64<uint8_t> in(input + idx);
+      c.check_block<check_utf8, check_utf16, check_utf32>(in);
+    }
+    const int valid = c.still_valid(active);
+    if (idx >= end || valid != active) {
+      active = valid;
+      return idx;
+    }
+  }
+}
+
+int detect_encodings(const char *input, size_t length) {
+  if (length % 2 == 1 && length < 1024) {
+    // Only UTF-8 is possible, and the input is too short for stopping early
+    // to pay off.
+    return utf8_validation::generic_validate_utf8(input, length)
+               ? encoding_type::UTF8
+               : 0;
+  }
+  // We check UTF-8, UTF-16LE and UTF-32LE in a single pass over the input.
+  // An encoding that has failed is no longer checked, and we stop as soon as
+  // all of them have failed.
+  int active = encoding_type::UTF8;
+  if (length % 2 == 0) {
+    active |= encoding_type::UTF16_LE;
+  }
+  if (length % 4 == 0) {
+    active |= encoding_type::UTF32_LE;
+  }
+  constexpr int utf8 = encoding_type::UTF8;
+  constexpr int utf16 = encoding_type::UTF16_LE;
+  constexpr int utf32 = encoding_type::UTF32_LE;
+
+  checkers c{};
+  const uint8_t *buf = reinterpret_cast<const uint8_t *>(input);
+  // Like buf_block_reader, we leave 1 to 64 bytes for the final block, unless
+  // the input is empty.
+  const size_t end = length < 64 ? 0 : length - 64;
+  size_t idx = 0;
+  while (idx < end) {
+    switch (active) {
+    case utf8 | utf16 | utf32:
+    // Valid UTF-8 that is also valid UTF-32LE is always valid UTF-16LE: a
+    // high byte 0xD8..0xDF in a UTF-16 code unit would be a UTF-8 lead byte
+    // followed by a continuation byte, and the UTF-32 value would then exceed
+    // 0x10FFFF. So we do not specialize for UTF-8 and UTF-32 without UTF-16.
+    case utf8 | utf32:
+      idx = check_blocks<true, true, true>(c, buf, idx, end, active);
+      break;
+    case utf8 | utf16:
+      idx = check_blocks<true, true, false>(c, buf, idx, end, active);
+      break;
+    case utf8:
+      if (idx != 0) {
+        // Only UTF-8 is left, without an error so far, and validate_utf8 is
+        // faster than our loop. The bytes before idx are valid UTF-8 except
+        // that they may end with an incomplete character (or a byte that
+        // cannot start one): validate_utf8 starts with that character.
+        const size_t start = scalar::utf8::trim_partial_utf8(input, idx);
+        return utf8_validation::generic_validate_utf8(input + start,
+                                                      length - start)
+                   ? utf8
+                   : 0;
+      }
+      // Odd length: we check the first 1024 bytes here, so that we stop early
+      // if the input is not UTF-8.
+      idx = check_blocks<true, false, false>(c, buf, idx,
+                                             detail::min(end, stride), active);
+      break;
+    case utf16 | utf32:
+      idx = check_blocks<false, true, true>(c, buf, idx, end, active);
+      break;
+    case utf16:
+      idx = check_blocks<false, true, false>(c, buf, idx, end, active);
+      break;
+    case utf32:
+      idx = check_blocks<false, false, true>(c, buf, idx, end, active);
+      break;
+    default:
+      // All three encodings have failed.
+      return 0;
+    }
+  }
+
+  // The last 1 to 64 bytes.
+  if (length < 64) {
+    // Short input: copy it to a block padded with zeros. A zero byte is valid
+    // in all three encodings, and a high surrogate followed by the padding is
+    // caught.
+    if (length != 0) {
+      uint8_t block[64]{};
+      copy_short(block, buf, length);
+      const simd::simd8x64<uint8_t> in(block);
+      c.check_block<true, true, true>(in);
+    }
+    c.utf8.check_eof();
+  } else {
+    // The last 64 bytes. They start at an even index if UTF-16LE is still
+    // active, and at a multiple of four if UTF-32LE is.
+    const size_t start = length - 64;
+    const simd::simd8x64<uint8_t> in(buf + start);
+    if (idx == start) {
+      // They form a full block that has not been checked.
+      if (active & utf8) {
+        c.utf8.check_next_input(in);
+        c.utf8.check_eof();
+      }
+      if (active & utf16) {
+        c.utf16.check(in);
+      }
+    } else {
+      // They overlap the bytes already checked.
+      if (active & utf8) {
+        // Same as validate_utf8, it also calls check_eof().
+        utf8_validation::check_remainder(c.utf8, buf, length, idx);
+      }
+      if (active & utf16) {
+        c.utf16.check<true>(in);
+      }
+    }
+    if (active & utf32) {
+      // Checking values again does not change the result.
+      c.utf32.check(in);
+    }
+  }
+
+  int out = 0;
+  if ((active & utf8) && !c.utf8.errors()) {
+    out |= utf8;
+  }
+  if ((active & utf16) && !c.utf16.errors_at_eof()) {
+    out |= utf16;
+  }
+  if ((active & utf32) && !c.utf32.errors()) {
+    out |= utf32;
+  }
+  return out;
+}
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace westmere
+} // namespace simdutf
+/* end file src\generic\detect_encodings.h */
+#endif // SIMDUTF_FEATURE_DETECT_ENCODING
+
 //
 // Implementation-specific overrides
 //
+
+/* begin file src\generic\aligned_split.h */
+namespace simdutf {
+namespace westmere {
+namespace {
+namespace aligned_split {
+constexpr size_t min_bytes = 65536;
+
+template <typename T>
+simdutf_really_inline size_t head(const T *p, size_t len) {
+  if (len * sizeof(T) < min_bytes) {
+    return 0;
+  }
+  const size_t misalignment = reinterpret_cast<uintptr_t>(p) % 64;
+  if (misalignment == 0 || misalignment % sizeof(T) != 0) {
+    return 0;
+  }
+  return (64 - misalignment) / sizeof(T);
+}
+
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+template <typename T>
+simdutf_really_inline size_t utf8_head(const T *p, size_t len) {
+  size_t h = head(p, len);
+  if (h != 0) {
+    for (int i = 0; i < 3 && h < len && (uint8_t(p[h]) & 0xC0) == 0x80; i++) {
+      h++;
+    }
+  }
+  return h;
+}
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+
+#if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
+template <endianness big_endian>
+simdutf_really_inline size_t utf16_head(const char16_t *p, size_t len) {
+  size_t h = head(p, len);
+  if (h != 0 && h < len &&
+      scalar::utf16::is_high_surrogate<big_endian>(p[h - 1]) &&
+      scalar::utf16::is_low_surrogate<big_endian>(p[h])) {
+    h++;
+  }
+  return h;
+}
+#endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
+
+template <auto F, typename... Args>
+simdutf_never_inline auto out_of_line(Args... args) noexcept {
+  return F(args...);
+}
+
+template <auto F, typename T>
+simdutf_really_inline size_t sum(const T *p, size_t len, size_t h) {
+  const size_t first = h == 0 ? 0 : out_of_line<F>(p, h);
+  return first + F(p + h, len - h);
+}
+
+template <auto F, typename T>
+simdutf_really_inline bool all(const T *p, size_t len, size_t h) {
+  if (h != 0 && !out_of_line<F>(p, h)) {
+    return false;
+  }
+  return F(p + h, len - h);
+}
+
+template <auto F, typename T>
+simdutf_really_inline result first_error(const T *p, size_t len, size_t h) {
+  if (h != 0) {
+    const result first = out_of_line<F>(p, h);
+    if (first.error != error_code::SUCCESS) {
+      return first;
+    }
+  }
+  result r = F(p + h, len - h);
+  r.count += h;
+  return r;
+}
+
+#if SIMDUTF_FEATURE_UTF8
+template <auto F>
+simdutf_really_inline utf8_result with_counts(const char *p, size_t len,
+                                              size_t h) {
+  utf8_result first;
+  if (h != 0) {
+    first = out_of_line<F>(p, h);
+    if (first.error != error_code::SUCCESS) {
+      return first;
+    }
+  }
+  utf8_result r = F(p + h, len - h);
+  r.input_count += h;
+  r.continuation_count += first.continuation_count;
+  r.four_byte_count += first.four_byte_count;
+  return r;
+}
+#endif // SIMDUTF_FEATURE_UTF8
+
+#if SIMDUTF_FEATURE_UTF16
+template <auto F>
+simdutf_really_inline result count_with_flag(const char16_t *p, size_t len,
+                                             size_t h) {
+  result first;
+  if (h != 0) {
+    first = out_of_line<F>(p, h);
+  }
+  result r = F(p + h, len - h);
+  r.count += first.count;
+  if (first.error != error_code::SUCCESS) {
+    r.error = first.error;
+  }
+  return r;
+}
+
+template <auto F>
+simdutf_really_inline void transform(const char16_t *in, size_t len,
+                                     char16_t *out, size_t h) {
+  if (h != 0) {
+    out_of_line<F>(in, h, out);
+  }
+  F(in + h, len - h, out + h);
+}
+#endif // SIMDUTF_FEATURE_UTF16
+
+} // namespace aligned_split
+} // unnamed namespace
+} // namespace westmere
+} // namespace simdutf
+/* end file src\generic\aligned_split.h */
 
 namespace simdutf {
 namespace westmere {
@@ -53859,164 +57462,58 @@ implementation::detect_encodings(const char *input,
   if (bom_encoding != encoding_type::unspecified) {
     return bom_encoding;
   }
-
-  int out = 0;
-  uint32_t utf16_err = (length % 2);
-  uint32_t utf32_err = (length % 4);
-  uint32_t ends_with_high = 0;
-  const auto v_d8 = simd8<uint8_t>::splat(0xd8);
-  const auto v_f8 = simd8<uint8_t>::splat(0xf8);
-  const auto v_fc = simd8<uint8_t>::splat(0xfc);
-  const auto v_dc = simd8<uint8_t>::splat(0xdc);
-  const __m128i standardmax = _mm_set1_epi32(0x10ffff);
-  const __m128i offset = _mm_set1_epi32(0xffff2000);
-  const __m128i standardoffsetmax = _mm_set1_epi32(0xfffff7ff);
-  __m128i currentmax = _mm_setzero_si128();
-  __m128i currentoffsetmax = _mm_setzero_si128();
-
-  utf8_checker c{};
-  buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
-  while (reader.has_full_block()) {
-    simd::simd8x64<uint8_t> in(reader.full_block());
-    // utf8 checks
-    c.check_next_input(in);
-
-    // utf16le checks
-    auto in0 = simd16<uint16_t>(in.chunks[0]);
-    auto in1 = simd16<uint16_t>(in.chunks[1]);
-    const auto t0 = in0.shr<8>();
-    const auto t1 = in1.shr<8>();
-    const auto packed1 = simd16<uint16_t>::pack(t0, t1);
-    auto in2 = simd16<uint16_t>(in.chunks[2]);
-    auto in3 = simd16<uint16_t>(in.chunks[3]);
-    const auto t2 = in2.shr<8>();
-    const auto t3 = in3.shr<8>();
-    const auto packed2 = simd16<uint16_t>::pack(t2, t3);
-
-    const auto surrogates_wordmask_lo = (packed1 & v_f8) == v_d8;
-    const auto surrogates_wordmask_hi = (packed2 & v_f8) == v_d8;
-    const uint32_t surrogates_bitmask =
-        (surrogates_wordmask_hi.to_bitmask() << 16) |
-        surrogates_wordmask_lo.to_bitmask();
-    const auto vL_lo = (packed1 & v_fc) == v_dc;
-    const auto vL_hi = (packed2 & v_fc) == v_dc;
-    const uint32_t L = (vL_hi.to_bitmask() << 16) | vL_lo.to_bitmask();
-    const uint32_t H = L ^ surrogates_bitmask;
-    utf16_err |= (((H << 1) | ends_with_high) != L);
-    ends_with_high = (H & 0x80000000) != 0;
-
-    // utf32le checks
-    currentmax = _mm_max_epu32(in.chunks[0], currentmax);
-    currentoffsetmax =
-        _mm_max_epu32(_mm_add_epi32(in.chunks[0], offset), currentoffsetmax);
-    currentmax = _mm_max_epu32(in.chunks[1], currentmax);
-    currentoffsetmax =
-        _mm_max_epu32(_mm_add_epi32(in.chunks[1], offset), currentoffsetmax);
-    currentmax = _mm_max_epu32(in.chunks[2], currentmax);
-    currentoffsetmax =
-        _mm_max_epu32(_mm_add_epi32(in.chunks[2], offset), currentoffsetmax);
-    currentmax = _mm_max_epu32(in.chunks[3], currentmax);
-    currentoffsetmax =
-        _mm_max_epu32(_mm_add_epi32(in.chunks[3], offset), currentoffsetmax);
-
-    reader.advance();
-  }
-
-  uint8_t block[64]{};
-  size_t idx = reader.block_index();
-  std::memcpy(block, &input[idx], length - idx);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-
-  // utf16le last block check
-  auto in0 = simd16<uint16_t>(in.chunks[0]);
-  auto in1 = simd16<uint16_t>(in.chunks[1]);
-  const auto t0 = in0.shr<8>();
-  const auto t1 = in1.shr<8>();
-  const auto packed1 = simd16<uint16_t>::pack(t0, t1);
-  auto in2 = simd16<uint16_t>(in.chunks[2]);
-  auto in3 = simd16<uint16_t>(in.chunks[3]);
-  const auto t2 = in2.shr<8>();
-  const auto t3 = in3.shr<8>();
-  const auto packed2 = simd16<uint16_t>::pack(t2, t3);
-
-  const auto surrogates_wordmask_lo = (packed1 & v_f8) == v_d8;
-  const auto surrogates_wordmask_hi = (packed2 & v_f8) == v_d8;
-  const uint32_t surrogates_bitmask =
-      (surrogates_wordmask_hi.to_bitmask() << 16) |
-      surrogates_wordmask_lo.to_bitmask();
-  const auto vL_lo = (packed1 & v_fc) == v_dc;
-  const auto vL_hi = (packed2 & v_fc) == v_dc;
-  const uint32_t L = (vL_hi.to_bitmask() << 16) | vL_lo.to_bitmask();
-  const uint32_t H = L ^ surrogates_bitmask;
-  utf16_err |= (((H << 1) | ends_with_high) != L);
-  // this is required to check for last byte ending in high and end of input
-  // is reached
-  ends_with_high = (H & 0x80000000) != 0;
-  utf16_err |= ends_with_high;
-
-  // utf32le last block check
-  currentmax = _mm_max_epu32(in.chunks[0], currentmax);
-  currentoffsetmax =
-      _mm_max_epu32(_mm_add_epi32(in.chunks[0], offset), currentoffsetmax);
-  currentmax = _mm_max_epu32(in.chunks[1], currentmax);
-  currentoffsetmax =
-      _mm_max_epu32(_mm_add_epi32(in.chunks[1], offset), currentoffsetmax);
-  currentmax = _mm_max_epu32(in.chunks[2], currentmax);
-  currentoffsetmax =
-      _mm_max_epu32(_mm_add_epi32(in.chunks[2], offset), currentoffsetmax);
-  currentmax = _mm_max_epu32(in.chunks[3], currentmax);
-  currentoffsetmax =
-      _mm_max_epu32(_mm_add_epi32(in.chunks[3], offset), currentoffsetmax);
-
-  reader.advance();
-
-  c.check_eof();
-  bool is_valid_utf8 = !c.errors();
-  __m128i is_zero =
-      _mm_xor_si128(_mm_max_epu32(currentmax, standardmax), standardmax);
-  utf32_err |= (_mm_test_all_zeros(is_zero, is_zero) == 0);
-
-  is_zero = _mm_xor_si128(_mm_max_epu32(currentoffsetmax, standardoffsetmax),
-                          standardoffsetmax);
-  utf32_err |= (_mm_test_all_zeros(is_zero, is_zero) == 0);
-  if (is_valid_utf8) {
-    out |= encoding_type::UTF8;
-  }
-  if (utf16_err == 0) {
-    out |= encoding_type::UTF16_LE;
-  }
-  if (utf32_err == 0) {
-    out |= encoding_type::UTF32_LE;
-  }
-  return out;
+  return encoding_detection::detect_encodings(input, length);
 }
 #endif // SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
+simdutf_really_inline bool validate_utf8_unsplit(const char *buf,
+                                                 size_t len) noexcept {
+  return westmere::utf8_validation::generic_validate_utf8(buf, len);
+}
+
 simdutf_warn_unused bool
 implementation::validate_utf8(const char *buf, size_t len) const noexcept {
-  return westmere::utf8_validation::generic_validate_utf8(buf, len);
+  return aligned_split::all<validate_utf8_unsplit>(
+      buf, len, aligned_split::utf8_head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8
+simdutf_really_inline result
+validate_utf8_with_errors_unsplit(const char *buf, size_t len) noexcept {
+  return westmere::utf8_validation::generic_validate_utf8_with_errors(buf, len);
+}
+
 simdutf_warn_unused result implementation::validate_utf8_with_errors(
     const char *buf, size_t len) const noexcept {
-  return westmere::utf8_validation::generic_validate_utf8_with_errors(buf, len);
+  return aligned_split::first_error<validate_utf8_with_errors_unsplit>(
+      buf, len, aligned_split::utf8_head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_UTF8
 
 #if SIMDUTF_FEATURE_ASCII
+simdutf_really_inline bool validate_ascii_unsplit(const char *buf,
+                                                  size_t len) noexcept {
+  return westmere::ascii_validation::generic_validate_ascii(buf, len);
+}
+
 simdutf_warn_unused bool
 implementation::validate_ascii(const char *buf, size_t len) const noexcept {
-  return westmere::ascii_validation::generic_validate_ascii(buf, len);
+  return aligned_split::all<validate_ascii_unsplit>(
+      buf, len, aligned_split::head(buf, len));
+}
+
+simdutf_really_inline result
+validate_ascii_with_errors_unsplit(const char *buf, size_t len) noexcept {
+  return westmere::ascii_validation::generic_validate_ascii_with_errors(buf,
+                                                                        len);
 }
 
 simdutf_warn_unused result implementation::validate_ascii_with_errors(
     const char *buf, size_t len) const noexcept {
-  return westmere::ascii_validation::generic_validate_ascii_with_errors(buf,
-                                                                        len);
+  return aligned_split::first_error<validate_ascii_with_errors_unsplit>(
+      buf, len, aligned_split::head(buf, len));
 }
 #endif // SIMDUTF_FEATURE_ASCII
 
@@ -54039,9 +57536,8 @@ implementation::validate_utf16be_as_ascii(const char16_t *buf,
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_ASCII
 
 #if SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
-simdutf_warn_unused bool
-implementation::validate_utf16le(const char16_t *buf,
-                                 size_t len) const noexcept {
+simdutf_really_inline bool validate_utf16le_unsplit(const char16_t *buf,
+                                                    size_t len) noexcept {
   if (simdutf_unlikely(len == 0)) {
     // empty input is valid UTF-16. protect the implementation from
     // handling nullptr
@@ -54059,12 +57555,18 @@ implementation::validate_utf16le(const char16_t *buf,
   return scalar::utf16::validate<endianness::LITTLE>(buf + res.count,
                                                      len - res.count);
 }
+
+simdutf_warn_unused bool
+implementation::validate_utf16le(const char16_t *buf,
+                                 size_t len) const noexcept {
+  return aligned_split::all<validate_utf16le_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::LITTLE>(buf, len));
+}
 #endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF16
-simdutf_warn_unused bool
-implementation::validate_utf16be(const char16_t *buf,
-                                 size_t len) const noexcept {
+simdutf_really_inline bool validate_utf16be_unsplit(const char16_t *buf,
+                                                    size_t len) noexcept {
   if (simdutf_unlikely(len == 0)) {
     // empty input is valid UTF-16. protect the implementation from
     // handling nullptr
@@ -54083,8 +57585,15 @@ implementation::validate_utf16be(const char16_t *buf,
                                                   len - res.count);
 }
 
-simdutf_warn_unused result implementation::validate_utf16le_with_errors(
-    const char16_t *buf, size_t len) const noexcept {
+simdutf_warn_unused bool
+implementation::validate_utf16be(const char16_t *buf,
+                                 size_t len) const noexcept {
+  return aligned_split::all<validate_utf16be_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::BIG>(buf, len));
+}
+
+simdutf_really_inline result
+validate_utf16le_with_errors_unsplit(const char16_t *buf, size_t len) noexcept {
   const result res =
       westmere::utf16::validate_utf16_with_errors<endianness::LITTLE>(buf, len);
   if (res.count != len) {
@@ -54097,8 +57606,14 @@ simdutf_warn_unused result implementation::validate_utf16le_with_errors(
   }
 }
 
-simdutf_warn_unused result implementation::validate_utf16be_with_errors(
+simdutf_warn_unused result implementation::validate_utf16le_with_errors(
     const char16_t *buf, size_t len) const noexcept {
+  return aligned_split::first_error<validate_utf16le_with_errors_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::LITTLE>(buf, len));
+}
+
+simdutf_really_inline result
+validate_utf16be_with_errors_unsplit(const char16_t *buf, size_t len) noexcept {
   const result res =
       westmere::utf16::validate_utf16_with_errors<endianness::BIG>(buf, len);
   if (res.count != len) {
@@ -54108,6 +57623,12 @@ simdutf_warn_unused result implementation::validate_utf16be_with_errors(
   } else {
     return res;
   }
+}
+
+simdutf_warn_unused result implementation::validate_utf16be_with_errors(
+    const char16_t *buf, size_t len) const noexcept {
+  return aligned_split::first_error<validate_utf16be_with_errors_unsplit>(
+      buf, len, aligned_split::utf16_head<endianness::BIG>(buf, len));
 }
 
 void implementation::to_well_formed_utf16le(const char16_t *input, size_t len,
@@ -54816,13 +58337,25 @@ simdutf_warn_unused size_t implementation::count_utf16be(
 #endif // SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF8
-simdutf_warn_unused size_t
-implementation::count_utf8(const char *input, size_t length) const noexcept {
+simdutf_really_inline size_t count_utf8_unsplit(const char *input,
+                                                size_t length) noexcept {
   return utf8::count_code_points_bytemask(input, length);
 }
+
+simdutf_warn_unused size_t
+implementation::count_utf8(const char *input, size_t length) const noexcept {
+  return aligned_split::sum<count_utf8_unsplit>(
+      input, length, aligned_split::head(input, length));
+}
+simdutf_really_inline utf8_result
+validate_utf8_with_counts_unsplit(const char *buf, size_t len) noexcept {
+  return westmere::utf8_validation::generic_validate_utf8_with_counts(buf, len);
+}
+
 simdutf_warn_unused utf8_result implementation::validate_utf8_with_counts(
     const char *buf, size_t len) const noexcept {
-  return westmere::utf8_validation::generic_validate_utf8_with_counts(buf, len);
+  return aligned_split::with_counts<validate_utf8_with_counts_unsplit>(
+      buf, len, aligned_split::utf8_head(buf, len));
 }
 
 #endif // SIMDUTF_FEATURE_UTF8
@@ -54848,8 +58381,8 @@ simdutf_warn_unused size_t implementation::utf8_length_from_utf16be(
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
-simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
-    const char *input, size_t len) const noexcept {
+simdutf_really_inline size_t
+utf8_length_from_latin1_unsplit(const char *input, size_t len) noexcept {
   const uint8_t *str = reinterpret_cast<const uint8_t *>(input);
   size_t answer = len / sizeof(__m128i) * sizeof(__m128i);
   size_t i = 0;
@@ -54906,6 +58439,12 @@ simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
   }
   return answer + scalar::latin1::utf8_length_from_latin1(
                       reinterpret_cast<const char *>(str + i), len - i);
+}
+
+simdutf_warn_unused size_t implementation::utf8_length_from_latin1(
+    const char *input, size_t len) const noexcept {
+  return aligned_split::sum<utf8_length_from_latin1_unsplit>(
+      input, len, aligned_split::head(input, len));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 
@@ -54991,9 +58530,15 @@ simdutf_warn_unused size_t implementation::utf16_length_from_utf32(
 #endif // SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
+simdutf_really_inline size_t
+utf32_length_from_utf8_unsplit(const char *input, size_t length) noexcept {
+  return utf8::count_code_points(input, length);
+}
+
 simdutf_warn_unused size_t implementation::utf32_length_from_utf8(
     const char *input, size_t length) const noexcept {
-  return utf8::count_code_points(input, length);
+  return aligned_split::sum<utf32_length_from_utf8_unsplit>(
+      input, length, aligned_split::head(input, length));
 }
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 
@@ -55153,7 +58698,7 @@ const char16_t *implementation::find(const char16_t *start, const char16_t *end,
 
 simdutf_warn_unused size_t implementation::binary_length_from_base64(
     const char *input, size_t length) const noexcept {
-  return base64_lengths::binary_length_from_base64(input, length);
+  return sse_binary_length_from_base64(input, length);
 }
 
 simdutf_warn_unused size_t implementation::binary_length_from_base64(
@@ -55230,13 +58775,11 @@ simdutf_really_inline __m256i lasx_swap_bytes(__m256i vec) {
 }
 #endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32
 
-#if SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||                \
-    SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline bool is_ascii(const simd8x64<uint8_t> &input) {
   return input.is_ascii();
 }
-#endif // SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||
-       // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline simd8<bool>
@@ -55367,6 +58910,7 @@ const char32_t *lasx_validate_utf32le(const char32_t *input, size_t size) {
   return input;
 }
 
+#if SIMDUTF_FEATURE_UTF32
 const result lasx_validate_utf32le_with_errors(const char32_t *input,
                                                size_t size) {
   const char32_t *start = input;
@@ -55412,6 +58956,7 @@ const result lasx_validate_utf32le_with_errors(const char32_t *input,
 
   return result(error_code::SUCCESS, input - start);
 }
+#endif // SIMDUTF_FEATURE_UTF32
 /* end file src\lasx\lasx_validate_utf32le.cpp */
 #endif // SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -55429,8 +58974,8 @@ lasx_convert_latin1_to_utf8(const char *latin1_input, size_t len,
   const size_t safety_margin = 12;
   const char *end = latin1_input + len;
 
-  // We always write 16 bytes, of which more than the first 8 bytes
-  // are valid. A safety margin of 8 is more than sufficient.
+  // We always write 16 bytes, of which at least the first 8 bytes
+  // are valid. A safety margin of 8 is sufficient.
   while (end - latin1_input >= std::ptrdiff_t(16 + safety_margin)) {
     __m128i in8 = __lsx_vld(reinterpret_cast<const uint8_t *>(latin1_input), 0);
     uint32_t ascii_mask = __lsx_vpickve2gr_wu(__lsx_vmskgez_b(in8), 0);
@@ -55684,7 +59229,7 @@ size_t convert_masked_utf8_to_utf16(const char *input,
 
   // 2 byte sequences occur in short bursts in languages like Greek and Russian.
   if ((utf8_end_of_code_point_mask & 0xFFFF) == 0xAAAA) {
-    // We want to take 6 2-byte UTF-8 code units and turn them into 6 2-byte
+    // We want to take 8 2-byte UTF-8 code units and turn them into 8 2-byte
     // UTF-16 code units.
     __m128i composed = convert_utf8_2_byte_to_utf16(in);
     // Byte swap if necessary
@@ -55693,8 +59238,8 @@ size_t convert_masked_utf8_to_utf16(const char *input,
     }
 
     __lsx_vst(composed, reinterpret_cast<uint16_t *>(utf16_output), 0);
-    utf16_output += 8; // We wrote 6 16-bit characters.
-    return 16;         // We consumed 12 bytes.
+    utf16_output += 8; // We wrote 8 16-bit characters.
+    return 16;         // We consumed 16 bytes.
   }
 
   /// We do not have a fast path available, or the fast path is unimportant, so
@@ -56120,80 +59665,28 @@ size_t convert_masked_utf8_to_utf32(const char *input,
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\lasx\lasx_convert_utf8_to_latin1.cpp */
-size_t convert_masked_utf8_to_latin1(const char *input,
-                                     uint64_t utf8_end_of_code_point_mask,
-                                     char *&latin1_output) {
-  // we use an approach where we try to process up to 12 input bytes.
-  // Why 12 input bytes and not 16? Because we are concerned with the size of
-  // the lookup tables. Also 12 is nicely divisible by two and three.
-  //
-  __m128i in = __lsx_vld(reinterpret_cast<const uint8_t *>(input), 0);
+// depends on "tables/utf8_to_latin1_tables.h"
 
-  const uint16_t input_utf8_end_of_code_point_mask =
-      utf8_end_of_code_point_mask & 0xfff;
-  // Optimization note: our main path below is load-latency dependent. Thus it
-  // is maybe beneficial to have fast paths that depend on branch prediction but
-  // have less latency. This results in more instructions but, potentially, also
-  // higher speeds.
-
-  // We first try a few fast paths.
-  // The obvious first test is ASCII, which actually consumes the full 16.
-  if ((utf8_end_of_code_point_mask & 0xFFFF) == 0xFFFF) {
-    // We process in chunks of 16 bytes
-    __lsx_vst(in, reinterpret_cast<uint8_t *>(latin1_output), 0);
-    latin1_output += 16; // We wrote 16 18-bit characters.
-    return 16;           // We consumed 16 bytes.
-  }
-  /// We do not have a fast path available, or the fast path is unimportant, so
-  /// we fallback.
-  const uint8_t idx = simdutf::tables::utf8_to_utf16::utf8bigindex
-      [input_utf8_end_of_code_point_mask][0];
-
-  const uint8_t consumed = simdutf::tables::utf8_to_utf16::utf8bigindex
-      [input_utf8_end_of_code_point_mask][1];
-  // this indicates an invalid input:
-  if (idx >= 64) {
-    return consumed;
-  }
-  // Here we should have (idx < 64), if not, there is a bug in the validation or
-  // elsewhere. SIX (6) input code-code units this is a relatively easy scenario
-  // we process SIX (6) input code-code units. The max length in bytes of six
-  // code code units spanning between 1 and 2 bytes each is 12 bytes. Converts 6
-  // 1-2 byte UTF-8 characters to 6 UTF-16 characters. This is a relatively easy
-  // scenario we process SIX (6) input code-code units. The max length in bytes
-  // of six code code units spanning between 1 and 2 bytes each is 12 bytes.
-  __m128i sh = __lsx_vld(reinterpret_cast<const uint8_t *>(
-                             simdutf::tables::utf8_to_utf16::shufutf8[idx]),
-                         0);
-  // Shuffle
-  // 1 byte: 00000000 0bbbbbbb
-  // 2 byte: 110aaaaa 10bbbbbb
-  sh = __lsx_vand_v(sh, __lsx_vldi(0x1f));
-  __m128i perm = __lsx_vshuf_b(__lsx_vldi(0), in, sh);
-  // ascii mask
-  // 1 byte: 11111111 11111111
-  // 2 byte: 00000000 00000000
-  __m128i ascii_mask = __lsx_vslt_bu(perm, __lsx_vldi(0x80));
-  // utf8 mask
-  // 1 byte: 00000000 00000000
-  // 2 byte: 00111111 00111111
-  __m128i utf8_mask = __lsx_vand_v(__lsx_vsle_bu(__lsx_vldi(0x80), perm),
-                                   __lsx_vldi(0b00111111));
-  // mask
-  //  1 byte: 11111111 11111111
-  //  2 byte: 00111111 00111111
-  __m128i mask = __lsx_vor_v(utf8_mask, ascii_mask);
-
-  __m128i composed = __lsx_vbitsel_v(__lsx_vsrli_h(perm, 2), perm, mask);
-  __m128i latin1_packed = __lsx_vpickev_b(__lsx_vldi(0), composed);
-
-  // Only 6 bytes are meaningful; a direct 16-byte store could write past the
-  // end of an exactly-sized output buffer.
-  uint64_t buffer[2];
-  __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(buffer), 0);
-  std::memcpy(latin1_output, buffer, 6);
-  latin1_output += 6; // We wrote 6 bytes.
-  return consumed;
+simdutf_really_inline size_t convert_1_2_byte_utf8_to_latin1_16(
+    const char *input, uint16_t leading_mask, char *latin1_output) {
+  const __m128i in = __lsx_vld(reinterpret_cast<const uint8_t *>(input), 0);
+  const __m128i next = __lsx_vld(reinterpret_cast<const uint8_t *>(input), 1);
+  const __m128i combined =
+      __lsx_vbitsel_v(__lsx_vslli_b(in, 6), next, __lsx_vldi(0x3f));
+  const __m128i value =
+      __lsx_vbitsel_v(in, combined, __lsx_vsle_bu(__lsx_vldi(0xc0), in));
+  const uint8_t lo = uint8_t(leading_mask);
+  const uint8_t hi = uint8_t(leading_mask >> 8);
+  __m128i shuffle =
+      __lsx_vinsgr2vr_d(__lsx_vldi(0), tables::utf8_to_latin1::pack_8[lo], 0);
+  shuffle = __lsx_vinsgr2vr_d(
+      shuffle, tables::utf8_to_latin1::pack_8[hi] + 0x0808080808080808, 1);
+  const __m128i packed = __lsx_vshuf_b(__lsx_vldi(0), value, shuffle);
+  const size_t lo_count = count_ones(lo);
+  __lsx_vstelm_d(packed, reinterpret_cast<uint8_t *>(latin1_output), 0, 0);
+  __lsx_vstelm_d(packed, reinterpret_cast<uint8_t *>(latin1_output + lo_count),
+                 0, 1);
+  return lo_count + count_ones(hi);
 }
 /* end file src\lasx\lasx_convert_utf8_to_latin1.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
@@ -56215,7 +59708,7 @@ lasx_convert_utf16_to_latin1(const char16_t *buf, size_t len,
     if (__lsx_bz_v(__lsx_vpickod_b(in1, in))) {
       // 1. pack the bytes
       __m128i latin1_packed = __lsx_vpickev_b(in1, in);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 16;
@@ -56243,7 +59736,7 @@ lasx_convert_utf16_to_latin1_with_errors(const char16_t *buf, size_t len,
     if (__lsx_bz_v(__lsx_vpickod_b(in1, in))) {
       // 1. pack the bytes
       __m128i latin1_packed = __lsx_vpickev_b(in1, in);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 16;
@@ -57029,7 +60522,7 @@ lasx_convert_utf32_to_latin1(const char32_t *buf, size_t len,
       latin1_packed_tmp = __lasx_xvpermi_d(latin1_packed_tmp, 0b00001000);
       __m128i latin1_packed = lasx_extracti128_lo(latin1_packed_tmp);
       latin1_packed = __lsx_vpermi_w(latin1_packed, latin1_packed, 0b11011000);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 16;
@@ -57062,7 +60555,7 @@ lasx_convert_utf32_to_latin1_with_errors(const char32_t *buf, size_t len,
       latin1_packed_tmp = __lasx_xvpermi_d(latin1_packed_tmp, 0b00001000);
       __m128i latin1_packed = lasx_extracti128_lo(latin1_packed_tmp);
       latin1_packed = __lsx_vpermi_w(latin1_packed, latin1_packed, 0b11011000);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 16;
@@ -57148,7 +60641,7 @@ lasx_convert_utf32_to_utf8(const char32_t *buf, size_t len, char *utf8_out) {
         // obviously suboptimal.
         __m256i utf8_packed = __lasx_xvpermi_d(
             __lasx_xvpickev_b(utf16_packed, utf16_packed), 0b00001000);
-        // 2. store (8 bytes)
+        // 2. store (16 bytes)
         __lsx_vst(lasx_extracti128_lo(utf8_packed), utf8_output, 0);
         // 3. adjust pointers
         buf += 16;
@@ -57443,7 +60936,7 @@ lasx_convert_utf32_to_utf8_with_errors(const char32_t *buf, size_t len,
         // obviously suboptimal.
         __m256i utf8_packed = __lasx_xvpermi_d(
             __lasx_xvpickev_b(utf16_packed, utf16_packed), 0b00001000);
-        // 2. store (8 bytes)
+        // 2. store (16 bytes)
         __lsx_vst(lasx_extracti128_lo(utf8_packed), utf8_output, 0);
         // 3. adjust pointers
         buf += 16;
@@ -58504,6 +61997,17 @@ static inline void load_block(block64 *b, const char16_t *src) {
   b->chunks[1] = __lasx_xvpermi_d(__lasx_xvssrlni_bu_h(m4, m3, 0), 0b11011000);
 }
 
+static inline uint64_t equal_sign_mask(const block64 &b) {
+  const __m256i equal = __lasx_xvrepli_b('=');
+  const __m256i t0 = __lasx_xvmskltz_b(__lasx_xvseq_b(b.chunks[0], equal));
+  const __m256i t1 = __lasx_xvmskltz_b(__lasx_xvseq_b(b.chunks[1], equal));
+  const uint64_t m0 = __lasx_xvpickve2gr_wu(t0, 0) |
+                      (__lsx_vpickve2gr_hu(lasx_extracti128_hi(t0), 0) << 16);
+  const uint64_t m1 = __lasx_xvpickve2gr_wu(t1, 0) |
+                      (__lsx_vpickve2gr_hu(lasx_extracti128_hi(t1), 0) << 16);
+  return m0 | (m1 << 32);
+}
+
 // exact_tail stores 12 bytes from the high lane so a block ends at byte 48.
 template <bool exact_tail = false>
 static inline void base64_decode(char *out, __m256i str) {
@@ -58554,7 +62058,10 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t equalsigns = ri.equalsigns;
   srclen = ri.srclen;
@@ -58567,11 +62074,11 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
   }
   const chartype *const srcinit = src;
   const char *const dstinit = dst;
-  const chartype *const srcend = src + srclen;
+  const chartype *srcend = src + srclen;
 
   constexpr size_t block_size = 6;
   static_assert(block_size >= 2, "block_size must be at least two");
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
   // See src/generic/base64.h: wide stores inside a group of four clean
   // blocks, exact tail on the fourth.
@@ -58616,6 +62123,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     while (src <= srcend64) {
       block64 b;
       load_block(&b, src);
+      const block64 raw = b;
       src += 64;
       bool error = false;
       uint64_t badcharmask =
@@ -58628,6 +62136,24 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         }
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
+      }
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals = equal_sign_mask(raw);
+        if (equals != 0) {
+          const size_t offset = trailing_zeroes(equals);
+          equallocation = size_t(src - 64 - srcinit) + offset;
+          equalsigns = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += compress_block(
+              &b, badcharmask | (~uint64_t(0) << offset), bufferptr);
+          break;
+        }
       }
       if (badcharmask != 0) {
         if (is_power_of_two(badcharmask)) {
@@ -58656,6 +62182,22 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
     }
   }
 
+  if (ignore_garbage && equalsigns == 0) {
+    const chartype *equal = src;
+    while (equal < srcend && *equal != '=') {
+      equal++;
+    }
+    if (equal < srcend) {
+      equallocation = size_t(equal - srcinit);
+      equalsigns = 1;
+      srclen = equallocation;
+      full_input_length = equallocation + 1;
+      if (srclen == 0) {
+        return {SUCCESS, full_input_length, 0};
+      }
+      srcend = equal;
+    }
+  }
   char *buffer_start = buffer;
   // Optimization note: if this is almost full, then it is worth our
   // time, otherwise, we should just decode directly.
@@ -58670,7 +62212,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
       }
-      bufferptr += (val <= 63);
+      bufferptr += (val <= 63 && scalar::base64::is_eight_byte(*src));
       src++;
     }
   }
@@ -58692,7 +62234,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
                         << 8;
       // lasx is little-endian
       triple = scalar::u32_swap_bytes(triple);
-      std::memcpy(dst, &triple, 4);
+      std::memcpy(dst, &triple, 3);
 
       dst += 3;
       buffer_start += 4;
@@ -58719,7 +62261,8 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
           src--;
         }
       } else {
-        while (to_base64[uint8_t(*(src - 1))] >= 64) {
+        while (!scalar::base64::is_eight_byte(*(src - 1)) ||
+               to_base64[uint8_t(*(src - 1))] >= 64) {
           src--;
         }
       }
@@ -58762,7 +62305,7 @@ compress_decode_base64(char *dst, const chartype *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 /* end file src\lasx\lasx_base64.cpp */
 /* begin file src\lasx\lasx_find.cpp */
@@ -59156,6 +62699,16 @@ struct utf8_checker {
     }
   }
 
+  // Checks a block that may overlap bytes already checked, given the register
+  // of input just before it. Each byte is checked against the same preceding
+  // bytes as before, so the overlapping bytes give the same result.
+  simdutf_really_inline void
+  check_overlapping_input(const simd8x64<uint8_t> &input,
+                          const simd8<uint8_t> prev_input) {
+    this->prev_input_block = prev_input;
+    this->check_next_input(input);
+  }
+
   // do not forget to call check_eof!
   simdutf_really_inline bool errors() const {
     return this->error.any_bits_set_anywhere();
@@ -59243,6 +62796,42 @@ namespace lasx {
 namespace {
 namespace utf8_validation {
 
+// Checks the bytes from idx on, after the last full block. When the bytes
+// before the window (the last 64 bytes of the input) fill a register, the
+// window is checked in place: the bytes that the last full block already
+// checked are checked again with the same preceding bytes, so they give the
+// same result. An ASCII tail cannot start or finish a multibyte character, so
+// it only needs check_eof(), which reports a character that the last full
+// block left incomplete. Shorter inputs copy the tail to the stack.
+template <class checker>
+simdutf_really_inline void check_remainder(checker &c, const uint8_t *input,
+                                           size_t length, size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  constexpr size_t width = sizeof(simd::simd8<uint8_t>);
+  static_assert(block == 8 * sizeof(uint64_t), "one mask bit per byte");
+  if (length >= block + width) {
+    // The window starts at or before idx: buf_block_reader leaves 1 to 64
+    // bytes, so 0 <= idx - start < 64.
+    const size_t start = length - block;
+    const simd::simd8x64<uint8_t> in(input + start);
+    // Bit i is set if byte start + i is not ASCII, so the bytes from idx on
+    // are the top length - idx bits. is_ascii() goes first because GCC, up
+    // to at least GCC 17, builds gteq_unsigned(0x80) from min and compare
+    // instead of one movemask, which costs ASCII tails about 0.5 ns.
+    if (!in.is_ascii() && (in.gteq_unsigned(0x80) >> (idx - start)) != 0) {
+      c.check_overlapping_input(in,
+                                simd::simd8<uint8_t>(input + start - width));
+    }
+  } else if (idx != length) {
+    // Only an empty input leaves no bytes. Its pointer may be null, and
+    // memcpy from a null pointer is undefined.
+    uint8_t buffer[block]{};
+    std::memcpy(buffer, input + idx, length - idx);
+    c.check_next_input(simd::simd8x64<uint8_t>(buffer));
+  }
+  c.check_eof();
+}
+
 /**
  * Validates that the string is actual UTF-8.
  */
@@ -59250,17 +62839,19 @@ template <class checker>
 bool generic_validate_utf8(const uint8_t *input, size_t length) {
   checker c{};
   buf_block_reader<64> reader(input, length);
+  size_t next_check = 1024;
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
-    c.check_next_input(in);
+    if (!c.check_next_input(in) &&
+        simdutf_unlikely(reader.block_index() >= next_check)) {
+      if (c.errors()) {
+        return false;
+      }
+      next_check = reader.block_index() + 1024;
+    }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   return !c.errors();
 }
 
@@ -59269,6 +62860,7 @@ bool generic_validate_utf8(const char *input, size_t length) {
       reinterpret_cast<const uint8_t *>(input), length);
 }
 
+#if SIMDUTF_FEATURE_UTF8
 /**
  * Validates that the string is actual UTF-8 and stops on errors.
  */
@@ -59284,6 +62876,7 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
       if (count != 0) {
         count--;
       } // Sometimes the error is only detected in the next chunk
+      SIMDUTF_VZEROUPPER();
       result res = scalar::utf8::rewind_and_validate_with_errors(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -59293,16 +62886,12 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
     reader.advance();
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   if (c.errors()) {
     if (count != 0) {
       count--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -59332,6 +62921,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
     simd::simd8x64<uint8_t> in(reader.full_block());
     block_counts last_counts = c.check_next_input_with_counts(in);
     if (c.errors()) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -59351,6 +62941,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   reader.advance();
   c.check_eof();
   if (c.errors()) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -59365,11 +62956,12 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   }
 }
 
-simdutf_really_inline utf8_result
+simdutf_unused simdutf_really_inline utf8_result
 generic_validate_utf8_with_counts(const char *input, size_t length) {
   return generic_validate_utf8_with_counts<utf8_segmenter>(
       reinterpret_cast<const uint8_t *>(input), length);
 }
+#endif // SIMDUTF_FEATURE_UTF8
 
 } // namespace utf8_validation
 } // unnamed namespace
@@ -59384,12 +62976,58 @@ namespace lasx {
 namespace {
 namespace ascii_validation {
 
+template <typename T> simdutf_really_inline T load_bytes_as(const uint8_t *p) {
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
+// Returns true if the n bytes at p are all ASCII, reading only those bytes.
+// The validators use it on the last, partial block instead of copying that
+// block to the stack, which would stall the vector load of the copy.
+simdutf_really_inline bool tail_is_ascii(const uint8_t *p, size_t n) {
+  uint64_t acc = 0;
+  if (n >= 16) {
+    for (size_t i = 0; i + 16 < n; i += 16) {
+      acc |=
+          load_bytes_as<uint64_t>(p + i) | load_bytes_as<uint64_t>(p + i + 8);
+    }
+    acc |= load_bytes_as<uint64_t>(p + n - 16) |
+           load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 8) {
+    acc = load_bytes_as<uint64_t>(p) | load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 4) {
+    acc = load_bytes_as<uint32_t>(p) | load_bytes_as<uint32_t>(p + n - 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      acc |= p[i];
+    }
+  }
+  return (acc & 0x8080808080808080) == 0;
+}
+
+// Like tail_is_ascii(buf + idx, len - idx), for the remainder that
+// buf_block_reader leaves at idx (1 to 64 bytes, unless len is 0). The caller
+// must already know that the bytes before idx are ASCII. Inputs of at least
+// one block are checked with one load of their last block instead, which
+// overlaps bytes that were already checked: a non-ASCII byte there can only be
+// at or after idx.
+simdutf_really_inline bool remainder_is_ascii(const uint8_t *buf, size_t len,
+                                              size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  if (len >= block) {
+    return simd::simd8x64<uint8_t>(buf + len - block).is_ascii();
+  }
+  return tail_is_ascii(buf + idx, len - idx);
+}
+
 result generic_validate_ascii_with_errors(const char *input, size_t length) {
   buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
   size_t count{0};
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
     if (!in.is_ascii()) {
+      SIMDUTF_VZEROUPPER();
       result res = scalar::ascii::validate_with_errors(
           reinterpret_cast<const char *>(input + count), length - count);
       return result(res.error, count + res.count);
@@ -59398,16 +63036,14 @@ result generic_validate_ascii_with_errors(const char *input, size_t length) {
 
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  if (!in.is_ascii()) {
-    result res = scalar::ascii::validate_with_errors(
-        reinterpret_cast<const char *>(input + count), length - count);
-    return result(res.error, count + res.count);
-  } else {
+  if (remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                         reader.block_index())) {
     return result(error_code::SUCCESS, length);
   }
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::ascii::validate_with_errors(
+      reinterpret_cast<const char *>(input + count), length - count);
+  return result(res.error, count + res.count);
 }
 
 bool generic_validate_ascii(const char *input, size_t length) {
@@ -59419,10 +63055,8 @@ bool generic_validate_ascii(const char *input, size_t length) {
     }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  return in.is_ascii();
+  return remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                            reader.block_index());
 }
 
 } // namespace ascii_validation
@@ -59440,6 +63074,24 @@ namespace lasx {
 namespace {
 namespace utf8_to_latin1 {
 using namespace simd;
+
+simdutf_really_inline size_t convert_1_2_byte_utf8_block_to_latin1(
+    const char *in, uint64_t utf8_leading_mask, char *&latin1_output) {
+  size_t consumed = 64;
+  if (uint8_t(in[63]) >= 0xc0) {
+    utf8_leading_mask &= ~(uint64_t(1) << 63);
+    consumed = 63;
+  }
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in, uint16_t(utf8_leading_mask), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 16, uint16_t(utf8_leading_mask >> 16), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 32, uint16_t(utf8_leading_mask >> 32), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 48, uint16_t(utf8_leading_mask >> 48), latin1_output);
+  return consumed;
+}
 
 simdutf_really_inline simd8<uint8_t>
 check_special_cases(const simd8<uint8_t> input, const simd8<uint8_t> prev1) {
@@ -59548,14 +63200,51 @@ struct validating_transcoder {
     this->error |= check_special_cases(input, prev1);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store(reinterpret_cast<int8_t *>(output + (pos - start)));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store(reinterpret_cast<int8_t *>(output + (pos - start) -
+                                           (pos - (size - 64))));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert(in, size, latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 16 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -59564,8 +63253,8 @@ struct validating_transcoder {
       leading_byte += (int8_t(in[margin - 1]) >
                        -65); // twos complement of -65 is 1011 1111 ...
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
-    // leading byte.
+    // If the input is long enough, then we have that margin is the sixteenth
+    // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
       simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
@@ -59573,6 +63262,9 @@ struct validating_transcoder {
         input.store((int8_t *)latin1_output);
         latin1_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -59593,59 +63285,43 @@ struct validating_transcoder {
         uint64_t utf8_continuation_mask =
             input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                                // this case, we also have ASCII to account for.
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      latin1_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return latin1_output - start;
     }
-    return latin1_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return latin1_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert_with_errors(in, size,
+                                                         latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -59653,7 +63329,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -59683,62 +63359,35 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, latin1_output);
           res.count += pos;
           return res;
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, latin1_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, latin1_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        latin1_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    latin1_output += res.count;
     return result(error_code::SUCCESS, latin1_output - start);
   }
 
@@ -59763,19 +63412,18 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
                                            char *latin1_output) {
   size_t pos = 0;
   char *start{latin1_output};
-  // In the worst case, we have the haswell kernel which can cause an overflow
-  // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the last
-  // 16 bytes, and if the data is valid, then it is entirely safe because 16
-  // UTF-8 bytes generate much more than 8 bytes. However, you cannot generally
-  // assume that you have valid UTF-8 input, so we are going to go back from the
-  // end counting 8 leading bytes, to give us a good margin.
+  // The kernel can write up to 8 bytes past its output
+  // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the last
+  // 16 bytes, then it is entirely safe because 16 valid UTF-8 bytes generate
+  // at least 4 bytes. We go back from the end counting 8 leading bytes, which
+  // gives us a good margin.
   size_t leading_byte = 0;
   size_t margin = size;
   for (; margin > 0 && leading_byte < 8; margin--) {
     leading_byte += (int8_t(in[margin - 1]) >
                      -65); // twos complement of -65 is 1011 1111 ...
   }
-  // If the input is long enough, then we have that margin-1 is the eight last
+  // If the input is long enough, then we have that margin is the eighth last
   // leading byte.
   const size_t safety_margin = size - margin + 1; // to avoid overruns!
   while (pos + 64 + safety_margin <= size) {
@@ -59790,34 +63438,14 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
       uint64_t utf8_continuation_mask =
           input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                              // this case, we also have ASCII to account for.
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        size_t consumed = convert_masked_utf8_to_latin1(
-            in + pos, utf8_end_of_code_point_mask, latin1_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
+      pos += convert_1_2_byte_utf8_block_to_latin1(
+          in + pos, ~utf8_continuation_mask, latin1_output);
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(in, pos, size, latin1_output);
+  pos += ascii;
+  latin1_output += ascii;
   if (pos < size) {
     size_t howmany = scalar::utf8_to_latin1::convert_valid(in + pos, size - pos,
                                                            latin1_output);
@@ -59835,82 +63463,6 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
   // transcoding from UTF-8 to UTF-16
-/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
-namespace simdutf {
-namespace lasx {
-namespace {
-namespace utf8_to_utf16 {
-
-using namespace simd;
-
-template <endianness endian>
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char16_t *utf16_output) noexcept {
-  // The implementation is not specific to haswell and should be moved to the
-  // generic directory.
-  size_t pos = 0;
-  char16_t *start{utf16_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    // this loop could be unrolled further. For example, we could process the
-    // mask far more than 64 bytes.
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf16<endian>(utf16_output);
-      utf16_output += 64;
-      pos += 64;
-    } else {
-      // Slow path. We hope that the compiler will recognize that this is a slow
-      // path. Anything that is not a continuation mask is a 'leading byte',
-      // that is, the start of a new code point.
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      // The *start* of code points is not so useful, rather, we want the *end*
-      // of code points.
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times when using solely
-      // the slow/regular path, and at least four times if there are fast paths.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        //
-        // Thus we may allow convert_masked_utf8_to_utf16 to process
-        // more bytes at a time under a fast-path mode where 16 bytes
-        // are consumed at once (e.g., when encountering ASCII).
-        size_t consumed = convert_masked_utf8_to_utf16<endian>(
-            input + pos, utf8_end_of_code_point_mask, utf16_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
-    }
-  }
-  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
-      input + pos, size - pos, utf16_output);
-  return utf16_output - start;
-}
-
-} // namespace utf8_to_utf16
-} // unnamed namespace
-} // namespace lasx
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8_to_utf16\utf8_to_utf16.h */
 namespace simdutf {
 namespace lasx {
@@ -60040,8 +63592,46 @@ struct validating_transcoder {
   }
 
   template <endianness endian>
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char16_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf16<endian>(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf16<endian>(output + (pos - start) -
+                                       (pos - (size - 64)));
+    return size - start;
+  }
+
+  template <endianness endian>
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert<endian>(in, size, utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -60055,7 +63645,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -60064,6 +63654,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf16<endian>(utf16_output);
         utf16_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -60082,7 +63675,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -60116,20 +63709,29 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany = scalar::utf8_to_utf16::convert<endian>(
-          in + pos, size - pos, utf16_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf16_output += howmany;
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return utf16_output - start;
     }
-    return utf16_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany = scalar::utf8_to_utf16::convert<endian>(
+        in + pos, size - pos, utf16_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf16_output + howmany - start;
   }
 
   template <endianness endian>
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert_with_errors<endian>(in, size,
+                                                                utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -60143,7 +63745,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -60174,6 +63776,7 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res =
               scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
                   pos, in + pos, size - pos, utf16_output);
@@ -60208,30 +63811,25 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf16_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
+        pos, in + pos, size - pos, utf16_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf16_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf16_output += res.count;
     return result(error_code::SUCCESS, utf16_output - start);
   }
 
@@ -60245,6 +63843,89 @@ struct validating_transcoder {
 } // namespace lasx
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf16\utf8_to_utf16.h */
+/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
+namespace simdutf {
+namespace lasx {
+namespace {
+namespace utf8_to_utf16 {
+
+using namespace simd;
+
+template <endianness endian>
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char16_t *utf16_output) noexcept {
+  // The implementation is not specific to haswell and should be moved to the
+  // generic directory.
+  size_t pos = 0;
+  char16_t *start{utf16_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    // this loop could be unrolled further. For example, we could process the
+    // mask far more than 64 bytes.
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf16<endian>(utf16_output);
+      utf16_output += 64;
+      pos += 64;
+    } else {
+      // Slow path. We hope that the compiler will recognize that this is a slow
+      // path. Anything that is not a continuation mask is a 'leading byte',
+      // that is, the start of a new code point.
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      // The *start* of code points is not so useful, rather, we want the *end*
+      // of code points.
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      // We process in blocks of up to 12 bytes except possibly
+      // for fast paths which may process up to 16 bytes. For the
+      // slow path to work, we should have at least 12 input bytes left.
+      size_t max_starting_point = (pos + 64) - 12;
+      // Next loop is going to run at least five times when using solely
+      // the slow/regular path, and at least four times if there are fast paths.
+      while (pos < max_starting_point) {
+        // Performance note: our ability to compute 'consumed' and
+        // then shift and recompute is critical. If there is a
+        // latency of, say, 4 cycles on getting 'consumed', then
+        // the inner loop might have a total latency of about 6 cycles.
+        // Yet we process between 6 to 12 inputs bytes, thus we get
+        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
+        // for this section of the code. Hence, there is a limit
+        // to how much we can further increase this latency before
+        // it seriously harms performance.
+        //
+        // Thus we may allow convert_masked_utf8_to_utf16 to process
+        // more bytes at a time under a fast-path mode where 16 bytes
+        // are consumed at once (e.g., when encountering ASCII).
+        size_t consumed = convert_masked_utf8_to_utf16<endian>(
+            input + pos, utf8_end_of_code_point_mask, utf16_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+      // At this point there may remain between 0 and 12 bytes in the
+      // 64-byte block. These bytes will be processed again. So we have an
+      // 80% efficiency (in the worst case). In practice we expect an
+      // 85% to 90% efficiency.
+    }
+  }
+  const size_t ascii = validating_transcoder::convert_ascii_tail<endian>(
+      input, pos, size, utf16_output);
+  pos += ascii;
+  utf16_output += ascii;
+  if (pos == size) {
+    return utf16_output - start;
+  }
+  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
+      input + pos, size - pos, utf16_output);
+  return utf16_output - start;
+}
+
+} // namespace utf8_to_utf16
+} // unnamed namespace
+} // namespace lasx
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8\utf16_length_from_utf8_bytemask.h */
 namespace simdutf {
 namespace lasx {
@@ -60342,50 +64023,6 @@ simdutf_really_inline size_t convert_with_replacement_via(
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
   // transcoding from UTF-8 to UTF-32
-/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
-namespace simdutf {
-namespace lasx {
-namespace {
-namespace utf8_to_utf32 {
-
-using namespace simd;
-
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char32_t *utf32_output) noexcept {
-  size_t pos = 0;
-  char32_t *start{utf32_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf32(utf32_output);
-      utf32_output += 64;
-      pos += 64;
-    } else {
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      size_t max_starting_point = (pos + 64) - 12;
-      while (pos < max_starting_point) {
-        size_t consumed = convert_masked_utf8_to_utf32(
-            input + pos, utf8_end_of_code_point_mask, utf32_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-    }
-  }
-  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
-                                                       utf32_output);
-  return utf32_output - start;
-}
-
-} // namespace utf8_to_utf32
-} // unnamed namespace
-} // namespace lasx
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 /* begin file src\generic\utf8_to_utf32\utf8_to_utf32.h */
 namespace simdutf {
 namespace lasx {
@@ -60514,22 +64151,58 @@ struct validating_transcoder {
     this->error |= check_multibyte_lengths(input, prev_input, sc);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char32_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf32(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf32(output + (pos - start) - (pos - (size - 64)));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 words when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
-    // back from the end counting 16 leading bytes, to give us a good margin.
+    // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
     size_t margin = size;
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -60538,6 +64211,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf32(utf32_output);
         utf32_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -60556,7 +64232,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // we have an error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -60590,25 +64266,32 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf32_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return utf32_output - start;
     }
-    return utf32_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf32_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert_with_errors(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -60616,7 +64299,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -60644,6 +64327,7 @@ struct validating_transcoder {
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
         if (errors() || (utf8_continuation_mask & 1)) {
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, utf32_output);
           res.count += pos;
@@ -60677,22 +64361,24 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf32_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, utf32_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf32_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf32_output += res.count;
     return result(error_code::SUCCESS, utf32_output - start);
   }
 
@@ -60706,6 +64392,57 @@ struct validating_transcoder {
 } // namespace lasx
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf32\utf8_to_utf32.h */
+/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
+namespace simdutf {
+namespace lasx {
+namespace {
+namespace utf8_to_utf32 {
+
+using namespace simd;
+
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char32_t *utf32_output) noexcept {
+  size_t pos = 0;
+  char32_t *start{utf32_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf32(utf32_output);
+      utf32_output += 64;
+      pos += 64;
+    } else {
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      size_t max_starting_point = (pos + 64) - 12;
+      while (pos < max_starting_point) {
+        size_t consumed = convert_masked_utf8_to_utf32(
+            input + pos, utf8_end_of_code_point_mask, utf32_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+    }
+  }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(input, pos, size, utf32_output);
+  pos += ascii;
+  utf32_output += ascii;
+  if (pos == size) {
+    return utf32_output - start;
+  }
+  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
+                                                       utf32_output);
+  return utf32_output - start;
+}
+
+} // namespace utf8_to_utf32
+} // unnamed namespace
+} // namespace lasx
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8
@@ -60717,7 +64454,8 @@ namespace utf8 {
 
 using namespace simd;
 
-simdutf_really_inline size_t count_code_points(const char *in, size_t size) {
+simdutf_unused simdutf_really_inline size_t count_code_points(const char *in,
+                                                              size_t size) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= size; pos += 64) {
@@ -60781,8 +64519,8 @@ count_code_points_bytemask(const char *in, size_t size) {
 }
 #endif // SIMDUTF_SIMD_HAS_BYTEMASK
 
-simdutf_really_inline size_t utf16_length_from_utf8(const char *in,
-                                                    size_t size) {
+simdutf_unused simdutf_really_inline size_t
+utf16_length_from_utf8(const char *in, size_t size) {
   size_t pos = 0;
   size_t count = 0;
   // This algorithm could no doubt be improved!
@@ -61270,13 +65008,19 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
 
-  while (input + simd16<uint16_t>::SIZE * 2 < end) {
+  // Each iteration gathers the high bytes of two registers into one byte
+  // register: N code units, one mask bit each.
+  constexpr size_t N = simd16<uint16_t>::SIZE;
+  static_assert(N == 16 || N == 32, "one mask bit per code unit");
+  using mask_t = std::conditional_t<N == 32, uint32_t, uint16_t>;
+  constexpr mask_t all = mask_t(~mask_t(0));
+
+  while (input + N <= end) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
     auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
+    auto in1 = simd16<uint16_t>(input + N / 2);
 
     // Function `utf16_gather_high_bytes` consumes two vectors of UTF-16
     // and yields a single vector having only higher bytes of characters.
@@ -61284,10 +65028,10 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
     // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
     const auto surrogates_wordmask = (in & v_f8) == v_d8;
-    const uint16_t surrogates_bitmask =
-        static_cast<uint16_t>(surrogates_wordmask.to_bitmask());
-    if (surrogates_bitmask == 0x0000) {
-      input += 16;
+    const mask_t surrogates_bitmask =
+        static_cast<mask_t>(surrogates_wordmask.to_bitmask());
+    if (surrogates_bitmask == 0) {
+      input += N;
     } else {
       // 2. We have some surrogates that have to be distinguished:
       //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
@@ -61297,36 +65041,36 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
       // V - non-surrogate code units
       //     V = not surrogates_wordmask
-      const uint16_t V = static_cast<uint16_t>(~surrogates_bitmask);
+      const mask_t V = static_cast<mask_t>(~surrogates_bitmask);
 
       // H - word-mask for high surrogates: the six highest bits are 0b1101'11
       const auto vH = (in & v_fc) == v_dc;
-      const uint16_t H = static_cast<uint16_t>(vH.to_bitmask());
+      const mask_t H = static_cast<mask_t>(vH.to_bitmask());
 
       // L - word mask for low surrogates
       //     L = not H and surrogates_wordmask
-      const uint16_t L = static_cast<uint16_t>(~H & surrogates_bitmask);
+      const mask_t L = static_cast<mask_t>(~H & surrogates_bitmask);
 
-      const uint16_t a = static_cast<uint16_t>(
+      const mask_t a = static_cast<mask_t>(
           L & (H >> 1)); // A low surrogate must be followed by high one.
                          // (A low surrogate placed in the 7th register's word
                          // is an exception we handle.)
-      const uint16_t b = static_cast<uint16_t>(
+      const mask_t b = static_cast<mask_t>(
           a << 1); // Just mark that the opinput - startite fact is hold,
                    // thanks to that we have only two masks for valid case.
-      const uint16_t c = static_cast<uint16_t>(
+      const mask_t c = static_cast<mask_t>(
           V | a | b); // Combine all the masks into the final one.
 
-      if (c == 0xffff) {
+      if (c == all) {
         // The whole input register contains valid UTF-16, i.e.,
         // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0x7fff) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
+        input += N;
+      } else if (c == all >> 1) {
+        // The N - 1 lower code units of the input register contain valid
+        // UTF-16. The last word may be either a low or high surrogate. In the
+        // next iteration we 1) check if the low surrogate is followed by a
+        // high one, 2) reject sole high surrogate.
+        input += N - 1;
       } else {
         return result(error_code::SURROGATE, input - start);
       }
@@ -61523,8 +65267,9 @@ namespace lasx {
 namespace {
 namespace base64_lengths {
 
-simdutf_warn_unused size_t binary_length_from_base64(const char *input,
-                                                     size_t length) {
+// westmere has its own version of this overload.
+simdutf_unused simdutf_warn_unused size_t
+binary_length_from_base64(const char *input, size_t length) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= length; pos += 64) {
@@ -61587,6 +65332,306 @@ simdutf_warn_unused size_t binary_length_from_base64(const char16_t *input,
 /* end file src\generic\base64lengths.h */
 #endif // SIMDUTF_FEATURE_BASE64
 
+#ifdef SIMDUTF_INTERNAL_TESTS
+  #include "lasx_internal_tests.cpp"
+#endif // SIMDUTF_INTERNAL_TESTS
+
+#if SIMDUTF_FEATURE_DETECT_ENCODING
+/* begin file src\lasx\lasx_detect_encodings.cpp */
+namespace simdutf {
+namespace lasx {
+namespace {
+namespace encoding_detection {
+
+struct utf16le_checker {
+  uint64_t error = 0;
+  uint64_t prev_high = 0;
+
+  template <bool overlapping = false>
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const simd::simd8<uint8_t> v_fc = simd::simd8<uint8_t>::splat(0xfc);
+    const simd::simd8<uint8_t> v_d8 = simd::simd8<uint8_t>::splat(0xd8);
+    const simd::simd8<uint8_t> v_dc = simd::simd8<uint8_t>::splat(0xdc);
+    const simd::simd8<uint8_t> m0 = in.chunks[0] & v_fc;
+    const simd::simd8<uint8_t> m1 = in.chunks[1] & v_fc;
+    const uint64_t odd = 0xaaaaaaaaaaaaaaaa;
+    const uint64_t high =
+        simd::simd8x64<bool>(m0 == v_d8, m1 == v_d8).to_bitmask() & odd;
+    const uint64_t low =
+        simd::simd8x64<bool>(m0 == v_dc, m1 == v_dc).to_bitmask() & odd;
+    const uint64_t carry = overlapping ? (low & 2) : prev_high;
+    error |= ((high << 2) | carry) ^ low;
+    prev_high = high >> 62;
+  }
+
+  simdutf_really_inline void check_ascii() {
+    error |= prev_high;
+    prev_high = 0;
+  }
+
+  simdutf_really_inline bool errors() const { return error != 0; }
+
+  simdutf_really_inline bool errors_at_eof() const {
+    return (error | prev_high) != 0;
+  }
+};
+
+struct utf32le_checker {
+  __m256i currentmax = __lasx_xvreplgr2vr_w(0);
+  __m256i currentoffsetmax = __lasx_xvreplgr2vr_w(0);
+
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m256i offset = __lasx_xvreplgr2vr_w(int32_t(0xffff2000));
+    const __m256i w0 = in.chunks[0];
+    const __m256i w1 = in.chunks[1];
+    currentmax = __lasx_xvmax_wu(currentmax, __lasx_xvmax_wu(w0, w1));
+    currentoffsetmax = __lasx_xvmax_wu(
+        currentoffsetmax, __lasx_xvmax_wu(__lasx_xvadd_w(w0, offset),
+                                          __lasx_xvadd_w(w1, offset)));
+  }
+
+  simdutf_really_inline bool errors() const {
+    const __m256i too_large =
+        __lasx_xvslt_wu(__lasx_xvreplgr2vr_w(0x10ffff), currentmax);
+    const __m256i surrogate = __lasx_xvslt_wu(
+        __lasx_xvreplgr2vr_w(int32_t(0xfffff7ff)), currentoffsetmax);
+    return __lasx_xbnz_v(__lasx_xvor_v(too_large, surrogate));
+  }
+};
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace lasx
+} // namespace simdutf
+/* end file src\lasx\lasx_detect_encodings.cpp */
+/* begin file src\generic\detect_encodings.h */
+namespace simdutf {
+namespace lasx {
+namespace {
+namespace encoding_detection {
+
+struct checkers {
+  utf8_checker utf8{};
+  utf16le_checker utf16{};
+  utf32le_checker utf32{};
+
+  template <bool check_utf8, bool check_utf16, bool check_utf32>
+  simdutf_really_inline void check_block(const simd::simd8x64<uint8_t> &in) {
+    if constexpr (check_utf8) {
+      const bool ascii = utf8.check_next_input(in);
+      if constexpr (check_utf16) {
+        if (ascii) {
+          utf16.check_ascii();
+        } else {
+          utf16.check(in);
+        }
+      }
+    } else if constexpr (check_utf16) {
+      utf16.check(in);
+    }
+    if constexpr (check_utf32) {
+      utf32.check(in);
+    }
+  }
+
+  // Returns the subset of 'active' whose checks have not failed so far.
+  simdutf_really_inline int still_valid(int active) const {
+    if ((active & encoding_type::UTF8) && utf8.errors()) {
+      active &= ~encoding_type::UTF8;
+    }
+    if ((active & encoding_type::UTF16_LE) && utf16.errors()) {
+      active &= ~encoding_type::UTF16_LE;
+    }
+    if ((active & encoding_type::UTF32_LE) && utf32.errors()) {
+      active &= ~encoding_type::UTF32_LE;
+    }
+    return active;
+  }
+};
+
+// Copies 1 to 63 bytes with overlapping fixed-size copies, which compilers
+// inline, instead of a call to memcpy.
+simdutf_really_inline void copy_short(uint8_t *dst, const uint8_t *src,
+                                      size_t n) {
+  if (n >= 32) {
+    std::memcpy(dst, src, 32);
+    std::memcpy(dst + n - 32, src + n - 32, 32);
+  } else if (n >= 16) {
+    std::memcpy(dst, src, 16);
+    std::memcpy(dst + n - 16, src + n - 16, 16);
+  } else if (n >= 8) {
+    std::memcpy(dst, src, 8);
+    std::memcpy(dst + n - 8, src + n - 8, 8);
+  } else if (n >= 4) {
+    std::memcpy(dst, src, 4);
+    std::memcpy(dst + n - 4, src + n - 4, 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      dst[i] = src[i];
+    }
+  }
+}
+
+// How often check_blocks looks for encodings that have failed.
+constexpr size_t stride = 16 * 64;
+
+// Checks the full 64-byte blocks starting before 'end', from 'idx' on, for the
+// encodings in 'active' (the template parameters may include more). Every
+// 1024 bytes and at the end, it removes from 'active' the encodings that have
+// failed, and returns if there are any, so that the caller stops checking
+// them. Returns the index of the first block that was not checked.
+template <bool check_utf8, bool check_utf16, bool check_utf32>
+size_t check_blocks(checkers &c, const uint8_t *input, size_t idx, size_t end,
+                    int &active) {
+  while (true) {
+    const size_t stop = (end - idx > stride) ? idx + stride : end;
+    for (; idx < stop; idx += 64) {
+      const simd::simd8x64<uint8_t> in(input + idx);
+      c.check_block<check_utf8, check_utf16, check_utf32>(in);
+    }
+    const int valid = c.still_valid(active);
+    if (idx >= end || valid != active) {
+      active = valid;
+      return idx;
+    }
+  }
+}
+
+int detect_encodings(const char *input, size_t length) {
+  if (length % 2 == 1 && length < 1024) {
+    // Only UTF-8 is possible, and the input is too short for stopping early
+    // to pay off.
+    return utf8_validation::generic_validate_utf8(input, length)
+               ? encoding_type::UTF8
+               : 0;
+  }
+  // We check UTF-8, UTF-16LE and UTF-32LE in a single pass over the input.
+  // An encoding that has failed is no longer checked, and we stop as soon as
+  // all of them have failed.
+  int active = encoding_type::UTF8;
+  if (length % 2 == 0) {
+    active |= encoding_type::UTF16_LE;
+  }
+  if (length % 4 == 0) {
+    active |= encoding_type::UTF32_LE;
+  }
+  constexpr int utf8 = encoding_type::UTF8;
+  constexpr int utf16 = encoding_type::UTF16_LE;
+  constexpr int utf32 = encoding_type::UTF32_LE;
+
+  checkers c{};
+  const uint8_t *buf = reinterpret_cast<const uint8_t *>(input);
+  // Like buf_block_reader, we leave 1 to 64 bytes for the final block, unless
+  // the input is empty.
+  const size_t end = length < 64 ? 0 : length - 64;
+  size_t idx = 0;
+  while (idx < end) {
+    switch (active) {
+    case utf8 | utf16 | utf32:
+    // Valid UTF-8 that is also valid UTF-32LE is always valid UTF-16LE: a
+    // high byte 0xD8..0xDF in a UTF-16 code unit would be a UTF-8 lead byte
+    // followed by a continuation byte, and the UTF-32 value would then exceed
+    // 0x10FFFF. So we do not specialize for UTF-8 and UTF-32 without UTF-16.
+    case utf8 | utf32:
+      idx = check_blocks<true, true, true>(c, buf, idx, end, active);
+      break;
+    case utf8 | utf16:
+      idx = check_blocks<true, true, false>(c, buf, idx, end, active);
+      break;
+    case utf8:
+      if (idx != 0) {
+        // Only UTF-8 is left, without an error so far, and validate_utf8 is
+        // faster than our loop. The bytes before idx are valid UTF-8 except
+        // that they may end with an incomplete character (or a byte that
+        // cannot start one): validate_utf8 starts with that character.
+        const size_t start = scalar::utf8::trim_partial_utf8(input, idx);
+        return utf8_validation::generic_validate_utf8(input + start,
+                                                      length - start)
+                   ? utf8
+                   : 0;
+      }
+      // Odd length: we check the first 1024 bytes here, so that we stop early
+      // if the input is not UTF-8.
+      idx = check_blocks<true, false, false>(c, buf, idx,
+                                             detail::min(end, stride), active);
+      break;
+    case utf16 | utf32:
+      idx = check_blocks<false, true, true>(c, buf, idx, end, active);
+      break;
+    case utf16:
+      idx = check_blocks<false, true, false>(c, buf, idx, end, active);
+      break;
+    case utf32:
+      idx = check_blocks<false, false, true>(c, buf, idx, end, active);
+      break;
+    default:
+      // All three encodings have failed.
+      return 0;
+    }
+  }
+
+  // The last 1 to 64 bytes.
+  if (length < 64) {
+    // Short input: copy it to a block padded with zeros. A zero byte is valid
+    // in all three encodings, and a high surrogate followed by the padding is
+    // caught.
+    if (length != 0) {
+      uint8_t block[64]{};
+      copy_short(block, buf, length);
+      const simd::simd8x64<uint8_t> in(block);
+      c.check_block<true, true, true>(in);
+    }
+    c.utf8.check_eof();
+  } else {
+    // The last 64 bytes. They start at an even index if UTF-16LE is still
+    // active, and at a multiple of four if UTF-32LE is.
+    const size_t start = length - 64;
+    const simd::simd8x64<uint8_t> in(buf + start);
+    if (idx == start) {
+      // They form a full block that has not been checked.
+      if (active & utf8) {
+        c.utf8.check_next_input(in);
+        c.utf8.check_eof();
+      }
+      if (active & utf16) {
+        c.utf16.check(in);
+      }
+    } else {
+      // They overlap the bytes already checked.
+      if (active & utf8) {
+        // Same as validate_utf8, it also calls check_eof().
+        utf8_validation::check_remainder(c.utf8, buf, length, idx);
+      }
+      if (active & utf16) {
+        c.utf16.check<true>(in);
+      }
+    }
+    if (active & utf32) {
+      // Checking values again does not change the result.
+      c.utf32.check(in);
+    }
+  }
+
+  int out = 0;
+  if ((active & utf8) && !c.utf8.errors()) {
+    out |= utf8;
+  }
+  if ((active & utf16) && !c.utf16.errors_at_eof()) {
+    out |= utf16;
+  }
+  if ((active & utf32) && !c.utf32.errors()) {
+    out |= utf32;
+  }
+  return out;
+}
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace lasx
+} // namespace simdutf
+/* end file src\generic\detect_encodings.h */
+#endif // SIMDUTF_FEATURE_DETECT_ENCODING
+
 //
 // Implementation-specific overrides
 //
@@ -61599,26 +65644,10 @@ implementation::detect_encodings(const char *input,
                                  size_t length) const noexcept {
   // If there is a BOM, then we trust it.
   auto bom_encoding = simdutf::BOM::check_bom(input, length);
-  // todo: reimplement as a one-pass algorithm.
   if (bom_encoding != encoding_type::unspecified) {
     return bom_encoding;
   }
-  int out = 0;
-  if (validate_utf8(input, length)) {
-    out |= encoding_type::UTF8;
-  }
-  if ((length % 2) == 0) {
-    if (validate_utf16le(reinterpret_cast<const char16_t *>(input),
-                         length / 2)) {
-      out |= encoding_type::UTF16_LE;
-    }
-  }
-  if ((length % 4) == 0) {
-    if (validate_utf32(reinterpret_cast<const char32_t *>(input), length / 4)) {
-      out |= encoding_type::UTF32_LE;
-    }
-  }
-  return out;
+  return encoding_detection::detect_encodings(input, length);
 }
 #endif // SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -62881,6 +66910,16 @@ simdutf_warn_unused size_t implementation::binary_length_from_base64(
 }
 #endif // SIMDUTF_FEATURE_BASE64
 
+#ifdef SIMDUTF_INTERNAL_TESTS
+std::vector<implementation::TestProcedure>
+implementation::internal_tests() const {
+  #define entry(proc)                                                          \
+    TestProcedure { #proc, proc }
+  return {entry(simd8_bool_any)};
+  #undef entry
+}
+#endif
+
 } // namespace lasx
 } // namespace simdutf
 
@@ -62940,13 +66979,11 @@ simdutf_really_inline __m128i lsx_swap_bytes(__m128i vec) {
 }
 #endif // SIMDUTF_FEATURE_UTF16 || SIMDUTF_FEATURE_UTF32
 
-#if SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||                \
-    SIMDUTF_FEATURE_UTF8
+#if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline bool is_ascii(const simd8x64<uint8_t> &input) {
   return input.is_ascii();
 }
-#endif // SIMDUTF_FEATURE_ASCII || SIMDUTF_FEATURE_DETECT_ENCODING ||
-       // SIMDUTF_FEATURE_UTF8
+#endif // SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 
 #if SIMDUTF_FEATURE_UTF8 || SIMDUTF_FEATURE_DETECT_ENCODING
 simdutf_really_inline simd8<bool>
@@ -63072,6 +67109,7 @@ const char32_t *lsx_validate_utf32le(const char32_t *input, size_t size) {
   return input;
 }
 
+#if SIMDUTF_FEATURE_UTF32
 const result lsx_validate_utf32le_with_errors(const char32_t *input,
                                               size_t size) {
   const char32_t *start = input;
@@ -63106,6 +67144,7 @@ const result lsx_validate_utf32le_with_errors(const char32_t *input,
 
   return result(error_code::SUCCESS, input - start);
 }
+#endif // SIMDUTF_FEATURE_UTF32
 /* end file src\lsx\lsx_validate_utf32le.cpp */
 #endif // SIMDUTF_FEATURE_UTF32 || SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -63123,8 +67162,8 @@ lsx_convert_latin1_to_utf8(const char *latin1_input, size_t len,
   const char *end = latin1_input + len;
 
   __m128i zero = __lsx_vldi(0);
-  // We always write 16 bytes, of which more than the first 8 bytes
-  // are valid. A safety margin of 8 is more than sufficient.
+  // We always write 16 bytes, of which at least the first 8 bytes
+  // are valid.
   while (end - latin1_input >= 16) {
     __m128i in8 = __lsx_vld(reinterpret_cast<const uint8_t *>(latin1_input), 0);
     uint32_t ascii = __lsx_vpickve2gr_hu(__lsx_vmskgez_b(in8), 0);
@@ -63724,80 +67763,28 @@ size_t convert_masked_utf8_to_utf32(const char *input,
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
 /* begin file src\lsx\lsx_convert_utf8_to_latin1.cpp */
-size_t convert_masked_utf8_to_latin1(const char *input,
-                                     uint64_t utf8_end_of_code_point_mask,
-                                     char *&latin1_output) {
-  // we use an approach where we try to process up to 12 input bytes.
-  // Why 12 input bytes and not 16? Because we are concerned with the size of
-  // the lookup tables. Also 12 is nicely divisible by two and three.
-  //
-  __m128i in = __lsx_vld(reinterpret_cast<const uint8_t *>(input), 0);
+// depends on "tables/utf8_to_latin1_tables.h"
 
-  const uint16_t input_utf8_end_of_code_point_mask =
-      utf8_end_of_code_point_mask & 0xfff;
-  // Optimization note: our main path below is load-latency dependent. Thus it
-  // is maybe beneficial to have fast paths that depend on branch prediction but
-  // have less latency. This results in more instructions but, potentially, also
-  // higher speeds.
-
-  // We first try a few fast paths.
-  // The obvious first test is ASCII, which actually consumes the full 16.
-  if ((utf8_end_of_code_point_mask & 0xFFFF) == 0xFFFF) {
-    // We process in chunks of 16 bytes
-    __lsx_vst(in, reinterpret_cast<uint8_t *>(latin1_output), 0);
-    latin1_output += 16; // We wrote 16 18-bit characters.
-    return 16;           // We consumed 16 bytes.
-  }
-  /// We do not have a fast path available, or the fast path is unimportant, so
-  /// we fallback.
-  const uint8_t idx = simdutf::tables::utf8_to_utf16::utf8bigindex
-      [input_utf8_end_of_code_point_mask][0];
-
-  const uint8_t consumed = simdutf::tables::utf8_to_utf16::utf8bigindex
-      [input_utf8_end_of_code_point_mask][1];
-  // this indicates an invalid input:
-  if (idx >= 64) {
-    return consumed;
-  }
-  // Here we should have (idx < 64), if not, there is a bug in the validation or
-  // elsewhere. SIX (6) input code-code units this is a relatively easy scenario
-  // we process SIX (6) input code-code units. The max length in bytes of six
-  // code code units spanning between 1 and 2 bytes each is 12 bytes. Converts 6
-  // 1-2 byte UTF-8 characters to 6 UTF-16 characters. This is a relatively easy
-  // scenario we process SIX (6) input code-code units. The max length in bytes
-  // of six code code units spanning between 1 and 2 bytes each is 12 bytes.
-  __m128i sh = __lsx_vld(reinterpret_cast<const uint8_t *>(
-                             simdutf::tables::utf8_to_utf16::shufutf8[idx]),
-                         0);
-  // Shuffle
-  // 1 byte: 00000000 0bbbbbbb
-  // 2 byte: 110aaaaa 10bbbbbb
-  sh = __lsx_vand_v(sh, __lsx_vldi(0x1f));
-  __m128i perm = __lsx_vshuf_b(__lsx_vldi(0), in, sh);
-  // ascii mask
-  // 1 byte: 11111111 11111111
-  // 2 byte: 00000000 00000000
-  __m128i ascii_mask = __lsx_vslt_bu(perm, __lsx_vldi(0x80));
-  // utf8 mask
-  // 1 byte: 00000000 00000000
-  // 2 byte: 00111111 00111111
-  __m128i utf8_mask = __lsx_vand_v(__lsx_vsle_bu(__lsx_vldi(0x80), perm),
-                                   __lsx_vldi(0b00111111));
-  // mask
-  //  1 byte: 11111111 11111111
-  //  2 byte: 00111111 00111111
-  __m128i mask = __lsx_vor_v(utf8_mask, ascii_mask);
-
-  __m128i composed = __lsx_vbitsel_v(__lsx_vsrli_h(perm, 2), perm, mask);
-  // writing 8 bytes even though we only care about the first 6 bytes.
-  __m128i latin1_packed = __lsx_vpickev_b(__lsx_vldi(0), composed);
-
-  uint64_t buffer[2];
-  // __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
-  __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(buffer), 0);
-  std::memcpy(latin1_output, buffer, 6);
-  latin1_output += 6; // We wrote 6 bytes.
-  return consumed;
+simdutf_really_inline size_t convert_1_2_byte_utf8_to_latin1_16(
+    const char *input, uint16_t leading_mask, char *latin1_output) {
+  const __m128i in = __lsx_vld(reinterpret_cast<const uint8_t *>(input), 0);
+  const __m128i next = __lsx_vld(reinterpret_cast<const uint8_t *>(input), 1);
+  const __m128i combined =
+      __lsx_vbitsel_v(__lsx_vslli_b(in, 6), next, __lsx_vldi(0x3f));
+  const __m128i value =
+      __lsx_vbitsel_v(in, combined, __lsx_vsle_bu(__lsx_vldi(0xc0), in));
+  const uint8_t lo = uint8_t(leading_mask);
+  const uint8_t hi = uint8_t(leading_mask >> 8);
+  __m128i shuffle =
+      __lsx_vinsgr2vr_d(__lsx_vldi(0), tables::utf8_to_latin1::pack_8[lo], 0);
+  shuffle = __lsx_vinsgr2vr_d(
+      shuffle, tables::utf8_to_latin1::pack_8[hi] + 0x0808080808080808, 1);
+  const __m128i packed = __lsx_vshuf_b(__lsx_vldi(0), value, shuffle);
+  const size_t lo_count = count_ones(lo);
+  __lsx_vstelm_d(packed, reinterpret_cast<uint8_t *>(latin1_output), 0, 0);
+  __lsx_vstelm_d(packed, reinterpret_cast<uint8_t *>(latin1_output + lo_count),
+                 0, 1);
+  return lo_count + count_ones(hi);
 }
 /* end file src\lsx\lsx_convert_utf8_to_latin1.cpp */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_LATIN1
@@ -63819,7 +67806,7 @@ lsx_convert_utf16_to_latin1(const char16_t *buf, size_t len,
     if (__lsx_bz_v(__lsx_vpickod_b(in1, in))) {
       // 1. pack the bytes
       __m128i latin1_packed = __lsx_vpickev_b(in1, in);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 16;
@@ -63847,7 +67834,7 @@ lsx_convert_utf16_to_latin1_with_errors(const char16_t *buf, size_t len,
     if (__lsx_bz_v(__lsx_vpickod_b(in1, in))) {
       // 1. pack the bytes
       __m128i latin1_packed = __lsx_vpickev_b(in1, in);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 16;
@@ -63962,7 +67949,7 @@ lsx_convert_utf16_to_utf8(const char16_t *buf, size_t len, char *utf8_out) {
         // 1. pack the bytes
         // obviously suboptimal.
         __m128i utf8_packed = __lsx_vpickev_b(in, in);
-        // 2. store (8 bytes)
+        // 2. store (16 bytes)
         __lsx_vst(utf8_packed, utf8_output, 0);
         // 3. adjust pointers
         buf += 8;
@@ -64197,7 +68184,7 @@ lsx_convert_utf16_to_utf8_with_errors(const char16_t *buf, size_t len,
         // 1. pack the bytes
         // obviously suboptimal.
         __m128i utf8_packed = __lsx_vpickev_b(in, in);
-        // 2. store (8 bytes)
+        // 2. store (16 bytes)
         __lsx_vst(utf8_packed, utf8_output, 0);
         // 3. adjust pointers
         buf += 8;
@@ -64547,7 +68534,7 @@ lsx_convert_utf32_to_latin1(const char32_t *buf, size_t len,
     if (__lsx_bz_v(__lsx_vslt_wu(v_ff, in12))) {
       // 1. pack the bytes
       __m128i latin1_packed = __lsx_vshuf_b(in2, in1, (__m128i)shuf_mask);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 8;
@@ -64577,7 +68564,7 @@ lsx_convert_utf32_to_latin1_with_errors(const char32_t *buf, size_t len,
     if (__lsx_bz_v(__lsx_vslt_wu(v_ff, in12))) {
       // 1. pack the bytes
       __m128i latin1_packed = __lsx_vshuf_b(in2, in1, (__m128i)shuf_mask);
-      // 2. store (8 bytes)
+      // 2. store (16 bytes)
       __lsx_vst(latin1_packed, reinterpret_cast<uint8_t *>(latin1_output), 0);
       // 3. adjust pointers
       buf += 8;
@@ -64632,7 +68619,7 @@ lsx_convert_utf32_to_utf8(const char32_t *buf, size_t len, char *utf8_out) {
         // 1. pack the bytes
         // obviously suboptimal.
         __m128i utf8_packed = __lsx_vpickev_b(utf16_packed, utf16_packed);
-        // 2. store (8 bytes)
+        // 2. store (16 bytes)
         __lsx_vst(utf8_packed, utf8_output, 0);
         // 3. adjust pointers
         buf += 8;
@@ -64861,7 +68848,7 @@ lsx_convert_utf32_to_utf8_with_errors(const char32_t *buf, size_t len,
         // 1. pack the bytes
         // obviously suboptimal.
         __m128i utf8_packed = __lsx_vpickev_b(utf16_packed, utf16_packed);
-        // 2. store (8 bytes)
+        // 2. store (16 bytes)
         __lsx_vst(utf8_packed, utf8_output, 0);
         // 3. adjust pointers
         buf += 8;
@@ -65814,6 +69801,19 @@ static inline void load_block(block64 *b, const char16_t *src) {
   b->chunks[3] = __lsx_vssrlni_bu_h(m8, m7, 0);
 }
 
+static inline uint64_t equal_sign_mask(const block64 &b) {
+  const __m128i equal = __lsx_vrepli_b('=');
+  const uint64_t m0 =
+      __lsx_vpickve2gr_hu(__lsx_vmskltz_b(__lsx_vseq_b(b.chunks[0], equal)), 0);
+  const uint64_t m1 =
+      __lsx_vpickve2gr_hu(__lsx_vmskltz_b(__lsx_vseq_b(b.chunks[1], equal)), 0);
+  const uint64_t m2 =
+      __lsx_vpickve2gr_hu(__lsx_vmskltz_b(__lsx_vseq_b(b.chunks[2], equal)), 0);
+  const uint64_t m3 =
+      __lsx_vpickve2gr_hu(__lsx_vmskltz_b(__lsx_vseq_b(b.chunks[3], equal)), 0);
+  return m0 | (m1 << 16) | (m2 << 32) | (m3 << 48);
+}
+
 static inline void base64_decode(char *out, __m128i str) {
   __m128i t0 = __lsx_vor_v(
       __lsx_vslli_w(str, 26),
@@ -65863,7 +69863,10 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
       default_or_url ? tables::base64::to_base64_default_or_url_value
                      : (base64_url ? tables::base64::to_base64_url_value
                                    : tables::base64::to_base64_value);
-  auto ri = simdutf::scalar::base64::find_end(src, srclen, options);
+  auto ri =
+      ignore_garbage
+          ? simdutf::scalar::base64::reduced_input{0, srclen, srclen, srclen}
+          : simdutf::scalar::base64::find_end(src, srclen, options);
   size_t equallocation = ri.equallocation;
   size_t equalsigns = ri.equalsigns;
   srclen = ri.srclen;
@@ -65876,16 +69879,17 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
   }
   const char_type *const srcinit = src;
   const char *const dstinit = dst;
-  const char_type *const srcend = src + srclen;
+  const char_type *srcend = src + srclen;
 
   constexpr size_t block_size = 10;
-  char buffer[block_size * 64];
+  simdutf_indeterminate char buffer[block_size * 64];
   char *bufferptr = buffer;
   if (srclen >= 64) {
     const char_type *const srcend64 = src + srclen - 64;
     while (src <= srcend64) {
       block64 b;
       load_block(&b, src);
+      const block64 raw = b;
       src += 64;
       bool error = false;
       uint64_t badcharmask =
@@ -65905,6 +69909,24 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
         }
       }
 
+      if (ignore_garbage && badcharmask != 0) {
+        const uint64_t equals = equal_sign_mask(raw);
+        if (equals != 0) {
+          const size_t offset = trailing_zeroes(equals);
+          equallocation = size_t(src - 64 - srcinit) + offset;
+          equalsigns = 1;
+          srclen = equallocation;
+          full_input_length = equallocation + 1;
+          if (srclen == 0) {
+            return {SUCCESS, full_input_length, 0};
+          }
+          srcend = srcinit + srclen;
+          src = srcend;
+          bufferptr += compress_block(
+              &b, badcharmask | (~uint64_t(0) << offset), bufferptr);
+          break;
+        }
+      }
       if (badcharmask != 0) {
         if (is_power_of_two(badcharmask)) {
           bufferptr += compress_block_single(&b, badcharmask, bufferptr);
@@ -65928,6 +69950,22 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
       }
     }
   }
+  if (ignore_garbage && equalsigns == 0) {
+    const char_type *equal = src;
+    while (equal < srcend && *equal != '=') {
+      equal++;
+    }
+    if (equal < srcend) {
+      equallocation = size_t(equal - srcinit);
+      equalsigns = 1;
+      srclen = equallocation;
+      full_input_length = equallocation + 1;
+      if (srclen == 0) {
+        return {SUCCESS, full_input_length, 0};
+      }
+      srcend = equal;
+    }
+  }
   char *buffer_start = buffer;
   // Optimization note: if this is almost full, then it is worth our
   // time, otherwise, we should just decode directly.
@@ -65941,7 +69979,7 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
         return {error_code::INVALID_BASE64_CHARACTER, size_t(src - srcinit),
                 size_t(dst - dstinit)};
       }
-      bufferptr += (val <= 63);
+      bufferptr += (val <= 63 && scalar::base64::is_eight_byte(*src));
       src++;
     }
   }
@@ -65959,7 +69997,7 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
                         << 8;
       // lsx is little-endian
       triple = scalar::u32_swap_bytes(triple);
-      std::memcpy(dst, &triple, 4);
+      std::memcpy(dst, &triple, 3);
 
       dst += 3;
       buffer_start += 4;
@@ -65986,7 +70024,8 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
           src--;
         }
       } else {
-        while (to_base64[uint8_t(*(src - 1))] >= 64) {
+        while (!scalar::base64::is_eight_byte(*(src - 1)) ||
+               to_base64[uint8_t(*(src - 1))] >= 64) {
           src--;
         }
       }
@@ -66029,7 +70068,7 @@ compress_decode_base64(char *dst, const char_type *src, size_t srclen,
               true};
     }
   }
-  return {SUCCESS, srclen, size_t(dst - dstinit)};
+  return {SUCCESS, full_input_length, size_t(dst - dstinit)};
 }
 /* end file src\lsx\lsx_base64.cpp */
 /* begin file src\lsx\lsx_find.cpp */
@@ -66419,6 +70458,16 @@ struct utf8_checker {
     }
   }
 
+  // Checks a block that may overlap bytes already checked, given the register
+  // of input just before it. Each byte is checked against the same preceding
+  // bytes as before, so the overlapping bytes give the same result.
+  simdutf_really_inline void
+  check_overlapping_input(const simd8x64<uint8_t> &input,
+                          const simd8<uint8_t> prev_input) {
+    this->prev_input_block = prev_input;
+    this->check_next_input(input);
+  }
+
   // do not forget to call check_eof!
   simdutf_really_inline bool errors() const {
     return this->error.any_bits_set_anywhere();
@@ -66506,6 +70555,42 @@ namespace lsx {
 namespace {
 namespace utf8_validation {
 
+// Checks the bytes from idx on, after the last full block. When the bytes
+// before the window (the last 64 bytes of the input) fill a register, the
+// window is checked in place: the bytes that the last full block already
+// checked are checked again with the same preceding bytes, so they give the
+// same result. An ASCII tail cannot start or finish a multibyte character, so
+// it only needs check_eof(), which reports a character that the last full
+// block left incomplete. Shorter inputs copy the tail to the stack.
+template <class checker>
+simdutf_really_inline void check_remainder(checker &c, const uint8_t *input,
+                                           size_t length, size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  constexpr size_t width = sizeof(simd::simd8<uint8_t>);
+  static_assert(block == 8 * sizeof(uint64_t), "one mask bit per byte");
+  if (length >= block + width) {
+    // The window starts at or before idx: buf_block_reader leaves 1 to 64
+    // bytes, so 0 <= idx - start < 64.
+    const size_t start = length - block;
+    const simd::simd8x64<uint8_t> in(input + start);
+    // Bit i is set if byte start + i is not ASCII, so the bytes from idx on
+    // are the top length - idx bits. is_ascii() goes first because GCC, up
+    // to at least GCC 17, builds gteq_unsigned(0x80) from min and compare
+    // instead of one movemask, which costs ASCII tails about 0.5 ns.
+    if (!in.is_ascii() && (in.gteq_unsigned(0x80) >> (idx - start)) != 0) {
+      c.check_overlapping_input(in,
+                                simd::simd8<uint8_t>(input + start - width));
+    }
+  } else if (idx != length) {
+    // Only an empty input leaves no bytes. Its pointer may be null, and
+    // memcpy from a null pointer is undefined.
+    uint8_t buffer[block]{};
+    std::memcpy(buffer, input + idx, length - idx);
+    c.check_next_input(simd::simd8x64<uint8_t>(buffer));
+  }
+  c.check_eof();
+}
+
 /**
  * Validates that the string is actual UTF-8.
  */
@@ -66513,17 +70598,19 @@ template <class checker>
 bool generic_validate_utf8(const uint8_t *input, size_t length) {
   checker c{};
   buf_block_reader<64> reader(input, length);
+  size_t next_check = 1024;
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
-    c.check_next_input(in);
+    if (!c.check_next_input(in) &&
+        simdutf_unlikely(reader.block_index() >= next_check)) {
+      if (c.errors()) {
+        return false;
+      }
+      next_check = reader.block_index() + 1024;
+    }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   return !c.errors();
 }
 
@@ -66532,6 +70619,7 @@ bool generic_validate_utf8(const char *input, size_t length) {
       reinterpret_cast<const uint8_t *>(input), length);
 }
 
+#if SIMDUTF_FEATURE_UTF8
 /**
  * Validates that the string is actual UTF-8 and stops on errors.
  */
@@ -66547,6 +70635,7 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
       if (count != 0) {
         count--;
       } // Sometimes the error is only detected in the next chunk
+      SIMDUTF_VZEROUPPER();
       result res = scalar::utf8::rewind_and_validate_with_errors(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -66556,16 +70645,12 @@ result generic_validate_utf8_with_errors(const uint8_t *input, size_t length) {
     reader.advance();
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  c.check_next_input(in);
-  reader.advance();
-  c.check_eof();
+  check_remainder(c, input, length, reader.block_index());
   if (c.errors()) {
     if (count != 0) {
       count--;
     } // Sometimes the error is only detected in the next chunk
+    SIMDUTF_VZEROUPPER();
     result res = scalar::utf8::rewind_and_validate_with_errors(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -66595,6 +70680,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
     simd::simd8x64<uint8_t> in(reader.full_block());
     block_counts last_counts = c.check_next_input_with_counts(in);
     if (c.errors()) {
+      SIMDUTF_VZEROUPPER();
       utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
           reinterpret_cast<const char *>(input),
           reinterpret_cast<const char *>(input + count), length - count);
@@ -66614,6 +70700,7 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   reader.advance();
   c.check_eof();
   if (c.errors()) {
+    SIMDUTF_VZEROUPPER();
     utf8_result res = scalar::utf8::rewind_and_validate_with_counts(
         reinterpret_cast<const char *>(input),
         reinterpret_cast<const char *>(input) + count, length - count);
@@ -66628,11 +70715,12 @@ utf8_result generic_validate_utf8_with_counts(const uint8_t *input,
   }
 }
 
-simdutf_really_inline utf8_result
+simdutf_unused simdutf_really_inline utf8_result
 generic_validate_utf8_with_counts(const char *input, size_t length) {
   return generic_validate_utf8_with_counts<utf8_segmenter>(
       reinterpret_cast<const uint8_t *>(input), length);
 }
+#endif // SIMDUTF_FEATURE_UTF8
 
 } // namespace utf8_validation
 } // unnamed namespace
@@ -66647,12 +70735,58 @@ namespace lsx {
 namespace {
 namespace ascii_validation {
 
+template <typename T> simdutf_really_inline T load_bytes_as(const uint8_t *p) {
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
+// Returns true if the n bytes at p are all ASCII, reading only those bytes.
+// The validators use it on the last, partial block instead of copying that
+// block to the stack, which would stall the vector load of the copy.
+simdutf_really_inline bool tail_is_ascii(const uint8_t *p, size_t n) {
+  uint64_t acc = 0;
+  if (n >= 16) {
+    for (size_t i = 0; i + 16 < n; i += 16) {
+      acc |=
+          load_bytes_as<uint64_t>(p + i) | load_bytes_as<uint64_t>(p + i + 8);
+    }
+    acc |= load_bytes_as<uint64_t>(p + n - 16) |
+           load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 8) {
+    acc = load_bytes_as<uint64_t>(p) | load_bytes_as<uint64_t>(p + n - 8);
+  } else if (n >= 4) {
+    acc = load_bytes_as<uint32_t>(p) | load_bytes_as<uint32_t>(p + n - 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      acc |= p[i];
+    }
+  }
+  return (acc & 0x8080808080808080) == 0;
+}
+
+// Like tail_is_ascii(buf + idx, len - idx), for the remainder that
+// buf_block_reader leaves at idx (1 to 64 bytes, unless len is 0). The caller
+// must already know that the bytes before idx are ASCII. Inputs of at least
+// one block are checked with one load of their last block instead, which
+// overlaps bytes that were already checked: a non-ASCII byte there can only be
+// at or after idx.
+simdutf_really_inline bool remainder_is_ascii(const uint8_t *buf, size_t len,
+                                              size_t idx) {
+  constexpr size_t block = sizeof(simd::simd8x64<uint8_t>);
+  if (len >= block) {
+    return simd::simd8x64<uint8_t>(buf + len - block).is_ascii();
+  }
+  return tail_is_ascii(buf + idx, len - idx);
+}
+
 result generic_validate_ascii_with_errors(const char *input, size_t length) {
   buf_block_reader<64> reader(reinterpret_cast<const uint8_t *>(input), length);
   size_t count{0};
   while (reader.has_full_block()) {
     simd::simd8x64<uint8_t> in(reader.full_block());
     if (!in.is_ascii()) {
+      SIMDUTF_VZEROUPPER();
       result res = scalar::ascii::validate_with_errors(
           reinterpret_cast<const char *>(input + count), length - count);
       return result(res.error, count + res.count);
@@ -66661,16 +70795,14 @@ result generic_validate_ascii_with_errors(const char *input, size_t length) {
 
     count += 64;
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  if (!in.is_ascii()) {
-    result res = scalar::ascii::validate_with_errors(
-        reinterpret_cast<const char *>(input + count), length - count);
-    return result(res.error, count + res.count);
-  } else {
+  if (remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                         reader.block_index())) {
     return result(error_code::SUCCESS, length);
   }
+  SIMDUTF_VZEROUPPER();
+  result res = scalar::ascii::validate_with_errors(
+      reinterpret_cast<const char *>(input + count), length - count);
+  return result(res.error, count + res.count);
 }
 
 bool generic_validate_ascii(const char *input, size_t length) {
@@ -66682,10 +70814,8 @@ bool generic_validate_ascii(const char *input, size_t length) {
     }
     reader.advance();
   }
-  uint8_t block[64]{};
-  reader.get_remainder(block);
-  simd::simd8x64<uint8_t> in(block);
-  return in.is_ascii();
+  return remainder_is_ascii(reinterpret_cast<const uint8_t *>(input), length,
+                            reader.block_index());
 }
 
 } // namespace ascii_validation
@@ -66703,6 +70833,24 @@ namespace lsx {
 namespace {
 namespace utf8_to_latin1 {
 using namespace simd;
+
+simdutf_really_inline size_t convert_1_2_byte_utf8_block_to_latin1(
+    const char *in, uint64_t utf8_leading_mask, char *&latin1_output) {
+  size_t consumed = 64;
+  if (uint8_t(in[63]) >= 0xc0) {
+    utf8_leading_mask &= ~(uint64_t(1) << 63);
+    consumed = 63;
+  }
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in, uint16_t(utf8_leading_mask), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 16, uint16_t(utf8_leading_mask >> 16), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 32, uint16_t(utf8_leading_mask >> 32), latin1_output);
+  latin1_output += convert_1_2_byte_utf8_to_latin1_16(
+      in + 48, uint16_t(utf8_leading_mask >> 48), latin1_output);
+  return consumed;
+}
 
 simdutf_really_inline simd8<uint8_t>
 check_special_cases(const simd8<uint8_t> input, const simd8<uint8_t> prev1) {
@@ -66811,14 +70959,51 @@ struct validating_transcoder {
     this->error |= check_special_cases(input, prev1);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store(reinterpret_cast<int8_t *>(output + (pos - start)));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store(reinterpret_cast<int8_t *>(output + (pos - start) -
+                                           (pos - (size - 64))));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert(in, size, latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 16 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -66827,8 +71012,8 @@ struct validating_transcoder {
       leading_byte += (int8_t(in[margin - 1]) >
                        -65); // twos complement of -65 is 1011 1111 ...
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
-    // leading byte.
+    // If the input is long enough, then we have that margin is the sixteenth
+    // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
       simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
@@ -66836,6 +71021,9 @@ struct validating_transcoder {
         input.store((int8_t *)latin1_output);
         latin1_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -66856,59 +71044,43 @@ struct validating_transcoder {
         uint64_t utf8_continuation_mask =
             input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                                // this case, we also have ASCII to account for.
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      latin1_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return latin1_output - start;
     }
-    return latin1_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_latin1::convert(in + pos, size - pos, latin1_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return latin1_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char *latin1_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_latin1::convert_with_errors(in, size,
+                                                         latin1_output);
+    }
     size_t pos = 0;
     char *start{latin1_output};
-    // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the
+    // The kernel can write up to 8 bytes past its output
+    // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 bytes. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -66916,7 +71088,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -66946,62 +71118,35 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, latin1_output);
           res.count += pos;
           return res;
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-        uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-        // We process in blocks of up to 12 bytes except possibly
-        // for fast paths which may process up to 16 bytes. For the
-        // slow path to work, we should have at least 12 input bytes left.
-        size_t max_starting_point = (pos + 64) - 12;
-        // Next loop is going to run at least five times.
-        while (pos < max_starting_point) {
-          // Performance note: our ability to compute 'consumed' and
-          // then shift and recompute is critical. If there is a
-          // latency of, say, 4 cycles on getting 'consumed', then
-          // the inner loop might have a total latency of about 6 cycles.
-          // Yet we process between 6 to 12 inputs bytes, thus we get
-          // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-          // for this section of the code. Hence, there is a limit
-          // to how much we can further increase this latency before
-          // it seriously harms performance.
-          size_t consumed = convert_masked_utf8_to_latin1(
-              in + pos, utf8_end_of_code_point_mask, latin1_output);
-          pos += consumed;
-          utf8_end_of_code_point_mask >>= consumed;
-        }
-        // At this point there may remain between 0 and 12 bytes in the
-        // 64-byte block. These bytes will be processed again. So we have an
-        // 80% efficiency (in the worst case). In practice we expect an
-        // 85% to 90% efficiency.
+        pos += convert_1_2_byte_utf8_block_to_latin1(
+            in + pos, ~utf8_continuation_mask, latin1_output);
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, latin1_output);
+    pos += ascii;
+    latin1_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, latin1_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, latin1_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res = scalar::utf8_to_latin1::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, latin1_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        latin1_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    latin1_output += res.count;
     return result(error_code::SUCCESS, latin1_output - start);
   }
 
@@ -67026,19 +71171,18 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
                                            char *latin1_output) {
   size_t pos = 0;
   char *start{latin1_output};
-  // In the worst case, we have the haswell kernel which can cause an overflow
-  // of 8 bytes when calling convert_masked_utf8_to_latin1. If you skip the last
-  // 16 bytes, and if the data is valid, then it is entirely safe because 16
-  // UTF-8 bytes generate much more than 8 bytes. However, you cannot generally
-  // assume that you have valid UTF-8 input, so we are going to go back from the
-  // end counting 8 leading bytes, to give us a good margin.
+  // The kernel can write up to 8 bytes past its output
+  // when calling convert_1_2_byte_utf8_to_latin1_16. If you skip the last
+  // 16 bytes, then it is entirely safe because 16 valid UTF-8 bytes generate
+  // at least 4 bytes. We go back from the end counting 8 leading bytes, which
+  // gives us a good margin.
   size_t leading_byte = 0;
   size_t margin = size;
   for (; margin > 0 && leading_byte < 8; margin--) {
     leading_byte += (int8_t(in[margin - 1]) >
                      -65); // twos complement of -65 is 1011 1111 ...
   }
-  // If the input is long enough, then we have that margin-1 is the eight last
+  // If the input is long enough, then we have that margin is the eighth last
   // leading byte.
   const size_t safety_margin = size - margin + 1; // to avoid overruns!
   while (pos + 64 + safety_margin <= size) {
@@ -67053,34 +71197,14 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
       uint64_t utf8_continuation_mask =
           input.lt(-65 + 1); // -64 is 1100 0000 in twos complement. Note: in
                              // this case, we also have ASCII to account for.
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        size_t consumed = convert_masked_utf8_to_latin1(
-            in + pos, utf8_end_of_code_point_mask, latin1_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
+      pos += convert_1_2_byte_utf8_block_to_latin1(
+          in + pos, ~utf8_continuation_mask, latin1_output);
     }
   }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(in, pos, size, latin1_output);
+  pos += ascii;
+  latin1_output += ascii;
   if (pos < size) {
     size_t howmany = scalar::utf8_to_latin1::convert_valid(in + pos, size - pos,
                                                            latin1_output);
@@ -67099,82 +71223,6 @@ simdutf_really_inline size_t convert_valid(const char *in, size_t size,
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16
   // transcoding from UTF-8 to UTF-16
-/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
-namespace simdutf {
-namespace lsx {
-namespace {
-namespace utf8_to_utf16 {
-
-using namespace simd;
-
-template <endianness endian>
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char16_t *utf16_output) noexcept {
-  // The implementation is not specific to haswell and should be moved to the
-  // generic directory.
-  size_t pos = 0;
-  char16_t *start{utf16_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    // this loop could be unrolled further. For example, we could process the
-    // mask far more than 64 bytes.
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf16<endian>(utf16_output);
-      utf16_output += 64;
-      pos += 64;
-    } else {
-      // Slow path. We hope that the compiler will recognize that this is a slow
-      // path. Anything that is not a continuation mask is a 'leading byte',
-      // that is, the start of a new code point.
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      // The *start* of code points is not so useful, rather, we want the *end*
-      // of code points.
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      // We process in blocks of up to 12 bytes except possibly
-      // for fast paths which may process up to 16 bytes. For the
-      // slow path to work, we should have at least 12 input bytes left.
-      size_t max_starting_point = (pos + 64) - 12;
-      // Next loop is going to run at least five times when using solely
-      // the slow/regular path, and at least four times if there are fast paths.
-      while (pos < max_starting_point) {
-        // Performance note: our ability to compute 'consumed' and
-        // then shift and recompute is critical. If there is a
-        // latency of, say, 4 cycles on getting 'consumed', then
-        // the inner loop might have a total latency of about 6 cycles.
-        // Yet we process between 6 to 12 inputs bytes, thus we get
-        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
-        // for this section of the code. Hence, there is a limit
-        // to how much we can further increase this latency before
-        // it seriously harms performance.
-        //
-        // Thus we may allow convert_masked_utf8_to_utf16 to process
-        // more bytes at a time under a fast-path mode where 16 bytes
-        // are consumed at once (e.g., when encountering ASCII).
-        size_t consumed = convert_masked_utf8_to_utf16<endian>(
-            input + pos, utf8_end_of_code_point_mask, utf16_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-      // At this point there may remain between 0 and 12 bytes in the
-      // 64-byte block. These bytes will be processed again. So we have an
-      // 80% efficiency (in the worst case). In practice we expect an
-      // 85% to 90% efficiency.
-    }
-  }
-  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
-      input + pos, size - pos, utf16_output);
-  return utf16_output - start;
-}
-
-} // namespace utf8_to_utf16
-} // unnamed namespace
-} // namespace lsx
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8_to_utf16\utf8_to_utf16.h */
 namespace simdutf {
 namespace lsx {
@@ -67304,8 +71352,46 @@ struct validating_transcoder {
   }
 
   template <endianness endian>
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char16_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf16<endian>(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf16<endian>(output + (pos - start) -
+                                       (pos - (size - 64)));
+    return size - start;
+  }
+
+  template <endianness endian>
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert<endian>(in, size, utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -67319,7 +71405,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -67328,6 +71414,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf16<endian>(utf16_output);
         utf16_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -67346,7 +71435,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -67380,20 +71469,29 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany = scalar::utf8_to_utf16::convert<endian>(
-          in + pos, size - pos, utf16_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf16_output += howmany;
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return utf16_output - start;
     }
-    return utf16_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany = scalar::utf8_to_utf16::convert<endian>(
+        in + pos, size - pos, utf16_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf16_output + howmany - start;
   }
 
   template <endianness endian>
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char16_t *utf16_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf16::convert_with_errors<endian>(in, size,
+                                                                utf16_output);
+    }
     size_t pos = 0;
     char16_t *start{utf16_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
@@ -67407,7 +71505,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the eight last
+    // If the input is long enough, then we have that margin is the eighth last
     // leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -67438,6 +71536,7 @@ struct validating_transcoder {
           // rewind_and_convert_with_errors will seek a potential error from
           // in+pos onward, with the ability to go back up to pos bytes, and
           // read size-pos bytes forward.
+          SIMDUTF_VZEROUPPER();
           result res =
               scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
                   pos, in + pos, size - pos, utf16_output);
@@ -67472,30 +71571,25 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
+    const size_t ascii =
+        convert_ascii_tail<endian>(in, pos, size, utf16_output);
+    pos += ascii;
+    utf16_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf16_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
+        pos, in + pos, size - pos, utf16_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      // rewind_and_convert_with_errors will seek a potential error from in+pos
-      // onward, with the ability to go back up to pos bytes, and read size-pos
-      // bytes forward.
-      result res =
-          scalar::utf8_to_utf16::rewind_and_convert_with_errors<endian>(
-              pos, in + pos, size - pos, utf16_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf16_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf16_output += res.count;
     return result(error_code::SUCCESS, utf16_output - start);
   }
 
@@ -67509,6 +71603,89 @@ struct validating_transcoder {
 } // namespace lsx
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf16\utf8_to_utf16.h */
+/* begin file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
+namespace simdutf {
+namespace lsx {
+namespace {
+namespace utf8_to_utf16 {
+
+using namespace simd;
+
+template <endianness endian>
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char16_t *utf16_output) noexcept {
+  // The implementation is not specific to haswell and should be moved to the
+  // generic directory.
+  size_t pos = 0;
+  char16_t *start{utf16_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    // this loop could be unrolled further. For example, we could process the
+    // mask far more than 64 bytes.
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf16<endian>(utf16_output);
+      utf16_output += 64;
+      pos += 64;
+    } else {
+      // Slow path. We hope that the compiler will recognize that this is a slow
+      // path. Anything that is not a continuation mask is a 'leading byte',
+      // that is, the start of a new code point.
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      // The *start* of code points is not so useful, rather, we want the *end*
+      // of code points.
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      // We process in blocks of up to 12 bytes except possibly
+      // for fast paths which may process up to 16 bytes. For the
+      // slow path to work, we should have at least 12 input bytes left.
+      size_t max_starting_point = (pos + 64) - 12;
+      // Next loop is going to run at least five times when using solely
+      // the slow/regular path, and at least four times if there are fast paths.
+      while (pos < max_starting_point) {
+        // Performance note: our ability to compute 'consumed' and
+        // then shift and recompute is critical. If there is a
+        // latency of, say, 4 cycles on getting 'consumed', then
+        // the inner loop might have a total latency of about 6 cycles.
+        // Yet we process between 6 to 12 inputs bytes, thus we get
+        // a speed limit between 1 cycle/byte and 0.5 cycle/byte
+        // for this section of the code. Hence, there is a limit
+        // to how much we can further increase this latency before
+        // it seriously harms performance.
+        //
+        // Thus we may allow convert_masked_utf8_to_utf16 to process
+        // more bytes at a time under a fast-path mode where 16 bytes
+        // are consumed at once (e.g., when encountering ASCII).
+        size_t consumed = convert_masked_utf8_to_utf16<endian>(
+            input + pos, utf8_end_of_code_point_mask, utf16_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+      // At this point there may remain between 0 and 12 bytes in the
+      // 64-byte block. These bytes will be processed again. So we have an
+      // 80% efficiency (in the worst case). In practice we expect an
+      // 85% to 90% efficiency.
+    }
+  }
+  const size_t ascii = validating_transcoder::convert_ascii_tail<endian>(
+      input, pos, size, utf16_output);
+  pos += ascii;
+  utf16_output += ascii;
+  if (pos == size) {
+    return utf16_output - start;
+  }
+  utf16_output += scalar::utf8_to_utf16::convert_valid<endian>(
+      input + pos, size - pos, utf16_output);
+  return utf16_output - start;
+}
+
+} // namespace utf8_to_utf16
+} // unnamed namespace
+} // namespace lsx
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf16\valid_utf8_to_utf16.h */
 /* begin file src\generic\utf8\utf16_length_from_utf8_bytemask.h */
 namespace simdutf {
 namespace lsx {
@@ -67607,50 +71784,6 @@ simdutf_really_inline size_t convert_with_replacement_via(
 
 #if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
   // transcoding from UTF-8 to UTF-32
-/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
-namespace simdutf {
-namespace lsx {
-namespace {
-namespace utf8_to_utf32 {
-
-using namespace simd;
-
-simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
-                                         char32_t *utf32_output) noexcept {
-  size_t pos = 0;
-  char32_t *start{utf32_output};
-  const size_t safety_margin = 16; // to avoid overruns!
-  while (pos + 64 + safety_margin <= size) {
-    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
-    if (in.is_ascii()) {
-      in.store_ascii_as_utf32(utf32_output);
-      utf32_output += 64;
-      pos += 64;
-    } else {
-      // -65 is 0b10111111 in two-complement's, so largest possible continuation
-      // byte
-      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
-      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
-      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
-      size_t max_starting_point = (pos + 64) - 12;
-      while (pos < max_starting_point) {
-        size_t consumed = convert_masked_utf8_to_utf32(
-            input + pos, utf8_end_of_code_point_mask, utf32_output);
-        pos += consumed;
-        utf8_end_of_code_point_mask >>= consumed;
-      }
-    }
-  }
-  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
-                                                       utf32_output);
-  return utf32_output - start;
-}
-
-} // namespace utf8_to_utf32
-} // unnamed namespace
-} // namespace lsx
-} // namespace simdutf
-/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 /* begin file src\generic\utf8_to_utf32\utf8_to_utf32.h */
 namespace simdutf {
 namespace lsx {
@@ -67779,22 +71912,58 @@ struct validating_transcoder {
     this->error |= check_multibyte_lengths(input, prev_input, sc);
   }
 
+  static simdutf_really_inline size_t convert_ascii_tail(const char *in,
+                                                         size_t pos,
+                                                         size_t size,
+                                                         char32_t *output) {
+    // A cheap test on the first bytes avoids any SIMD work for most non-ASCII
+    // tails.
+    if (size - pos >= 8) {
+      uint64_t first_bytes;
+      std::memcpy(&first_bytes, in + pos, 8);
+      if (first_bytes & 0x8080808080808080) {
+        return 0;
+      }
+    }
+    const size_t start = pos;
+    while (pos + 64 <= size) {
+      simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + pos));
+      if (!input.is_ascii()) {
+        return pos - start;
+      }
+      input.store_ascii_as_utf32(output + (pos - start));
+      pos += 64;
+    }
+    if (pos == size || size < 64) {
+      return pos - start;
+    }
+    simd8x64<int8_t> input(reinterpret_cast<const int8_t *>(in + size - 64));
+    if (!input.is_ascii()) {
+      return pos - start;
+    }
+    input.store_ascii_as_utf32(output + (pos - start) - (pos - (size - 64)));
+    return size - start;
+  }
+
   simdutf_really_inline size_t convert(const char *in, size_t size,
                                        char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 words when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
-    // back from the end counting 16 leading bytes, to give us a good margin.
+    // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
     size_t margin = size;
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -67803,6 +71972,9 @@ struct validating_transcoder {
         input.store_ascii_as_utf32(utf32_output);
         utf32_output += 64;
         pos += 64;
+        if ((pos & 1023) < 64 && errors()) {
+          return 0;
+        }
       } else {
         // you might think that a for-loop would work, but under Visual Studio,
         // it is not good enough.
@@ -67821,7 +71993,7 @@ struct validating_transcoder {
           this->check_utf8_bytes(input.chunks[3], input.chunks[2]);
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
-        if (utf8_continuation_mask & 1) {
+        if ((utf8_continuation_mask & 1) || ((pos & 1023) < 64 && errors())) {
           return 0; // we have an error
         }
         uint64_t utf8_leading_mask = ~utf8_continuation_mask;
@@ -67855,25 +72027,32 @@ struct validating_transcoder {
     if (errors()) {
       return 0;
     }
-    if (pos < size) {
-      size_t howmany =
-          scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
-      if (howmany == 0) {
-        return 0;
-      }
-      utf32_output += howmany;
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return utf32_output - start;
     }
-    return utf32_output - start;
+    SIMDUTF_VZEROUPPER();
+    size_t howmany =
+        scalar::utf8_to_utf32::convert(in + pos, size - pos, utf32_output);
+    if (howmany == 0) {
+      return 0;
+    }
+    return utf32_output + howmany - start;
   }
 
   simdutf_really_inline result convert_with_errors(const char *in, size_t size,
                                                    char32_t *utf32_output) {
+    if (size < 64) { // too short for the main loop
+      return scalar::utf8_to_utf32::convert_with_errors(in, size, utf32_output);
+    }
     size_t pos = 0;
     char32_t *start{utf32_output};
     // In the worst case, we have the haswell kernel which can cause an overflow
-    // of 8 bytes when calling convert_masked_utf8_to_utf32. If you skip the
+    // of 4 words when calling convert_masked_utf8_to_utf32. If you skip the
     // last 16 bytes, and if the data is valid, then it is entirely safe because
-    // 16 UTF-8 bytes generate much more than 8 bytes. However, you cannot
+    // 16 UTF-8 bytes generate at least 4 words. However, you cannot
     // generally assume that you have valid UTF-8 input, so we are going to go
     // back from the end counting 8 leading bytes, to give us a good margin.
     size_t leading_byte = 0;
@@ -67881,7 +72060,7 @@ struct validating_transcoder {
     for (; margin > 0 && leading_byte < 8; margin--) {
       leading_byte += (int8_t(in[margin - 1]) > -65);
     }
-    // If the input is long enough, then we have that margin-1 is the fourth
+    // If the input is long enough, then we have that margin is the eighth
     // last leading byte.
     const size_t safety_margin = size - margin + 1; // to avoid overruns!
     while (pos + 64 + safety_margin <= size) {
@@ -67909,6 +72088,7 @@ struct validating_transcoder {
         }
         uint64_t utf8_continuation_mask = input.lt(-65 + 1);
         if (errors() || (utf8_continuation_mask & 1)) {
+          SIMDUTF_VZEROUPPER();
           result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
               pos, in + pos, size - pos, utf32_output);
           res.count += pos;
@@ -67942,22 +72122,24 @@ struct validating_transcoder {
         // 85% to 90% efficiency.
       }
     }
-    if (errors()) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
+    const size_t ascii = convert_ascii_tail(in, pos, size, utf32_output);
+    pos += ascii;
+    utf32_output += ascii;
+    if (pos == size) {
+      return result(error_code::SUCCESS, utf32_output - start);
+    }
+    // rewind_and_convert_with_errors will seek a potential error from in+pos
+    // onward, with the ability to go back up to pos bytes, and read size-pos
+    // bytes forward.
+    SIMDUTF_VZEROUPPER();
+    result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
+        pos, in + pos, size - pos, utf32_output);
+    if (res.error) { // In case of error, we want the error position
       res.count += pos;
       return res;
     }
-    if (pos < size) {
-      result res = scalar::utf8_to_utf32::rewind_and_convert_with_errors(
-          pos, in + pos, size - pos, utf32_output);
-      if (res.error) { // In case of error, we want the error position
-        res.count += pos;
-        return res;
-      } else { // In case of success, we want the number of word written
-        utf32_output += res.count;
-      }
-    }
+    // In case of success, we want the number of words written
+    utf32_output += res.count;
     return result(error_code::SUCCESS, utf32_output - start);
   }
 
@@ -67971,6 +72153,57 @@ struct validating_transcoder {
 } // namespace lsx
 } // namespace simdutf
 /* end file src\generic\utf8_to_utf32\utf8_to_utf32.h */
+/* begin file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
+namespace simdutf {
+namespace lsx {
+namespace {
+namespace utf8_to_utf32 {
+
+using namespace simd;
+
+simdutf_warn_unused size_t convert_valid(const char *input, size_t size,
+                                         char32_t *utf32_output) noexcept {
+  size_t pos = 0;
+  char32_t *start{utf32_output};
+  const size_t safety_margin = 16; // to avoid overruns!
+  while (pos + 64 + safety_margin <= size) {
+    simd8x64<int8_t> in(reinterpret_cast<const int8_t *>(input + pos));
+    if (in.is_ascii()) {
+      in.store_ascii_as_utf32(utf32_output);
+      utf32_output += 64;
+      pos += 64;
+    } else {
+      // -65 is 0b10111111 in two-complement's, so largest possible continuation
+      // byte
+      uint64_t utf8_continuation_mask = in.lt(-65 + 1);
+      uint64_t utf8_leading_mask = ~utf8_continuation_mask;
+      uint64_t utf8_end_of_code_point_mask = utf8_leading_mask >> 1;
+      size_t max_starting_point = (pos + 64) - 12;
+      while (pos < max_starting_point) {
+        size_t consumed = convert_masked_utf8_to_utf32(
+            input + pos, utf8_end_of_code_point_mask, utf32_output);
+        pos += consumed;
+        utf8_end_of_code_point_mask >>= consumed;
+      }
+    }
+  }
+  const size_t ascii =
+      validating_transcoder::convert_ascii_tail(input, pos, size, utf32_output);
+  pos += ascii;
+  utf32_output += ascii;
+  if (pos == size) {
+    return utf32_output - start;
+  }
+  utf32_output += scalar::utf8_to_utf32::convert_valid(input + pos, size - pos,
+                                                       utf32_output);
+  return utf32_output - start;
+}
+
+} // namespace utf8_to_utf32
+} // unnamed namespace
+} // namespace lsx
+} // namespace simdutf
+/* end file src\generic\utf8_to_utf32\valid_utf8_to_utf32.h */
 #endif // SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF32
 
 #if SIMDUTF_FEATURE_UTF8
@@ -67982,7 +72215,8 @@ namespace utf8 {
 
 using namespace simd;
 
-simdutf_really_inline size_t count_code_points(const char *in, size_t size) {
+simdutf_unused simdutf_really_inline size_t count_code_points(const char *in,
+                                                              size_t size) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= size; pos += 64) {
@@ -68046,8 +72280,8 @@ count_code_points_bytemask(const char *in, size_t size) {
 }
 #endif // SIMDUTF_SIMD_HAS_BYTEMASK
 
-simdutf_really_inline size_t utf16_length_from_utf8(const char *in,
-                                                    size_t size) {
+simdutf_unused simdutf_really_inline size_t
+utf16_length_from_utf8(const char *in, size_t size) {
   size_t pos = 0;
   size_t count = 0;
   // This algorithm could no doubt be improved!
@@ -68535,13 +72769,19 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
   const auto v_fc = simd8<uint8_t>::splat(0xfc);
   const auto v_dc = simd8<uint8_t>::splat(0xdc);
 
-  while (input + simd16<uint16_t>::SIZE * 2 < end) {
+  // Each iteration gathers the high bytes of two registers into one byte
+  // register: N code units, one mask bit each.
+  constexpr size_t N = simd16<uint16_t>::SIZE;
+  static_assert(N == 16 || N == 32, "one mask bit per code unit");
+  using mask_t = std::conditional_t<N == 32, uint32_t, uint16_t>;
+  constexpr mask_t all = mask_t(~mask_t(0));
+
+  while (input + N <= end) {
     // 0. Load data: since the validation takes into account only higher
     //    byte of each word, we compress the two vectors into one which
     //    consists only the higher bytes.
     auto in0 = simd16<uint16_t>(input);
-    auto in1 =
-        simd16<uint16_t>(input + simd16<uint16_t>::SIZE / sizeof(char16_t));
+    auto in1 = simd16<uint16_t>(input + N / 2);
 
     // Function `utf16_gather_high_bytes` consumes two vectors of UTF-16
     // and yields a single vector having only higher bytes of characters.
@@ -68549,10 +72789,10 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
     // 1. Check whether we have any 0xD800..DFFF word (0b1101'1xxx'yyyy'yyyy).
     const auto surrogates_wordmask = (in & v_f8) == v_d8;
-    const uint16_t surrogates_bitmask =
-        static_cast<uint16_t>(surrogates_wordmask.to_bitmask());
-    if (surrogates_bitmask == 0x0000) {
-      input += 16;
+    const mask_t surrogates_bitmask =
+        static_cast<mask_t>(surrogates_wordmask.to_bitmask());
+    if (surrogates_bitmask == 0) {
+      input += N;
     } else {
       // 2. We have some surrogates that have to be distinguished:
       //    - low  surrogates: 0b1101'10xx'yyyy'yyyy (0xD800..0xDBFF)
@@ -68562,36 +72802,36 @@ const result validate_utf16_with_errors(const char16_t *input, size_t size) {
 
       // V - non-surrogate code units
       //     V = not surrogates_wordmask
-      const uint16_t V = static_cast<uint16_t>(~surrogates_bitmask);
+      const mask_t V = static_cast<mask_t>(~surrogates_bitmask);
 
       // H - word-mask for high surrogates: the six highest bits are 0b1101'11
       const auto vH = (in & v_fc) == v_dc;
-      const uint16_t H = static_cast<uint16_t>(vH.to_bitmask());
+      const mask_t H = static_cast<mask_t>(vH.to_bitmask());
 
       // L - word mask for low surrogates
       //     L = not H and surrogates_wordmask
-      const uint16_t L = static_cast<uint16_t>(~H & surrogates_bitmask);
+      const mask_t L = static_cast<mask_t>(~H & surrogates_bitmask);
 
-      const uint16_t a = static_cast<uint16_t>(
+      const mask_t a = static_cast<mask_t>(
           L & (H >> 1)); // A low surrogate must be followed by high one.
                          // (A low surrogate placed in the 7th register's word
                          // is an exception we handle.)
-      const uint16_t b = static_cast<uint16_t>(
+      const mask_t b = static_cast<mask_t>(
           a << 1); // Just mark that the opinput - startite fact is hold,
                    // thanks to that we have only two masks for valid case.
-      const uint16_t c = static_cast<uint16_t>(
+      const mask_t c = static_cast<mask_t>(
           V | a | b); // Combine all the masks into the final one.
 
-      if (c == 0xffff) {
+      if (c == all) {
         // The whole input register contains valid UTF-16, i.e.,
         // either single code units or proper surrogate pairs.
-        input += 16;
-      } else if (c == 0x7fff) {
-        // The 15 lower code units of the input register contains valid UTF-16.
-        // The 15th word may be either a low or high surrogate. It the next
-        // iteration we 1) check if the low surrogate is followed by a high
-        // one, 2) reject sole high surrogate.
-        input += 15;
+        input += N;
+      } else if (c == all >> 1) {
+        // The N - 1 lower code units of the input register contain valid
+        // UTF-16. The last word may be either a low or high surrogate. In the
+        // next iteration we 1) check if the low surrogate is followed by a
+        // high one, 2) reject sole high surrogate.
+        input += N - 1;
       } else {
         return result(error_code::SURROGATE, input - start);
       }
@@ -68788,8 +73028,9 @@ namespace lsx {
 namespace {
 namespace base64_lengths {
 
-simdutf_warn_unused size_t binary_length_from_base64(const char *input,
-                                                     size_t length) {
+// westmere has its own version of this overload.
+simdutf_unused simdutf_warn_unused size_t
+binary_length_from_base64(const char *input, size_t length) {
   size_t pos = 0;
   size_t count = 0;
   for (; pos + 64 <= length; pos += 64) {
@@ -68852,6 +73093,323 @@ simdutf_warn_unused size_t binary_length_from_base64(const char16_t *input,
 /* end file src\generic\base64lengths.h */
 #endif // SIMDUTF_FEATURE_BASE64
 
+#if SIMDUTF_FEATURE_DETECT_ENCODING
+/* begin file src\lsx\lsx_detect_encodings.cpp */
+namespace simdutf {
+namespace lsx {
+namespace {
+namespace encoding_detection {
+
+simdutf_really_inline uint64_t lsx_bitmask64(__m128i m0, __m128i m1, __m128i m2,
+                                             __m128i m3) {
+  __m128i mask = __lsx_vbsll_v(__lsx_vmsknz_b(m3), 6);
+  mask = __lsx_vor_v(mask, __lsx_vbsll_v(__lsx_vmsknz_b(m2), 4));
+  mask = __lsx_vor_v(mask, __lsx_vbsll_v(__lsx_vmsknz_b(m1), 2));
+  mask = __lsx_vor_v(mask, __lsx_vmsknz_b(m0));
+  return __lsx_vpickve2gr_du(mask, 0);
+}
+
+struct utf16le_checker {
+  uint64_t error = 0;
+  uint64_t prev_high = 0;
+
+  template <bool overlapping = false>
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m128i v_fc = __lsx_vrepli_b(int8_t(0xfc));
+    const __m128i v_d8 = __lsx_vreplgr2vr_b(0xd8);
+    const __m128i v_dc = __lsx_vreplgr2vr_b(0xdc);
+    const __m128i m0 = __lsx_vand_v(in.chunks[0], v_fc);
+    const __m128i m1 = __lsx_vand_v(in.chunks[1], v_fc);
+    const __m128i m2 = __lsx_vand_v(in.chunks[2], v_fc);
+    const __m128i m3 = __lsx_vand_v(in.chunks[3], v_fc);
+    const uint64_t odd = 0xaaaaaaaaaaaaaaaa;
+    const uint64_t high =
+        lsx_bitmask64(__lsx_vseq_b(m0, v_d8), __lsx_vseq_b(m1, v_d8),
+                      __lsx_vseq_b(m2, v_d8), __lsx_vseq_b(m3, v_d8)) &
+        odd;
+    const uint64_t low =
+        lsx_bitmask64(__lsx_vseq_b(m0, v_dc), __lsx_vseq_b(m1, v_dc),
+                      __lsx_vseq_b(m2, v_dc), __lsx_vseq_b(m3, v_dc)) &
+        odd;
+    const uint64_t carry = overlapping ? (low & 2) : prev_high;
+    error |= ((high << 2) | carry) ^ low;
+    prev_high = high >> 62;
+  }
+
+  simdutf_really_inline void check_ascii() {
+    error |= prev_high;
+    prev_high = 0;
+  }
+
+  simdutf_really_inline bool errors() const { return error != 0; }
+
+  simdutf_really_inline bool errors_at_eof() const {
+    return (error | prev_high) != 0;
+  }
+};
+
+struct utf32le_checker {
+  __m128i currentmax = __lsx_vreplgr2vr_w(0);
+  __m128i currentoffsetmax = __lsx_vreplgr2vr_w(0);
+
+  simdutf_really_inline void check(const simd::simd8x64<uint8_t> &in) {
+    const __m128i offset = __lsx_vreplgr2vr_w(int32_t(0xffff2000));
+    const __m128i w0 = in.chunks[0];
+    const __m128i w1 = in.chunks[1];
+    const __m128i w2 = in.chunks[2];
+    const __m128i w3 = in.chunks[3];
+    currentmax =
+        __lsx_vmax_wu(currentmax, __lsx_vmax_wu(__lsx_vmax_wu(w0, w1),
+                                                __lsx_vmax_wu(w2, w3)));
+    currentoffsetmax = __lsx_vmax_wu(
+        currentoffsetmax,
+        __lsx_vmax_wu(
+            __lsx_vmax_wu(__lsx_vadd_w(w0, offset), __lsx_vadd_w(w1, offset)),
+            __lsx_vmax_wu(__lsx_vadd_w(w2, offset), __lsx_vadd_w(w3, offset))));
+  }
+
+  simdutf_really_inline bool errors() const {
+    const __m128i too_large =
+        __lsx_vslt_wu(__lsx_vreplgr2vr_w(0x10ffff), currentmax);
+    const __m128i surrogate = __lsx_vslt_wu(
+        __lsx_vreplgr2vr_w(int32_t(0xfffff7ff)), currentoffsetmax);
+    return __lsx_bnz_v(__lsx_vor_v(too_large, surrogate));
+  }
+};
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace lsx
+} // namespace simdutf
+/* end file src\lsx\lsx_detect_encodings.cpp */
+/* begin file src\generic\detect_encodings.h */
+namespace simdutf {
+namespace lsx {
+namespace {
+namespace encoding_detection {
+
+struct checkers {
+  utf8_checker utf8{};
+  utf16le_checker utf16{};
+  utf32le_checker utf32{};
+
+  template <bool check_utf8, bool check_utf16, bool check_utf32>
+  simdutf_really_inline void check_block(const simd::simd8x64<uint8_t> &in) {
+    if constexpr (check_utf8) {
+      const bool ascii = utf8.check_next_input(in);
+      if constexpr (check_utf16) {
+        if (ascii) {
+          utf16.check_ascii();
+        } else {
+          utf16.check(in);
+        }
+      }
+    } else if constexpr (check_utf16) {
+      utf16.check(in);
+    }
+    if constexpr (check_utf32) {
+      utf32.check(in);
+    }
+  }
+
+  // Returns the subset of 'active' whose checks have not failed so far.
+  simdutf_really_inline int still_valid(int active) const {
+    if ((active & encoding_type::UTF8) && utf8.errors()) {
+      active &= ~encoding_type::UTF8;
+    }
+    if ((active & encoding_type::UTF16_LE) && utf16.errors()) {
+      active &= ~encoding_type::UTF16_LE;
+    }
+    if ((active & encoding_type::UTF32_LE) && utf32.errors()) {
+      active &= ~encoding_type::UTF32_LE;
+    }
+    return active;
+  }
+};
+
+// Copies 1 to 63 bytes with overlapping fixed-size copies, which compilers
+// inline, instead of a call to memcpy.
+simdutf_really_inline void copy_short(uint8_t *dst, const uint8_t *src,
+                                      size_t n) {
+  if (n >= 32) {
+    std::memcpy(dst, src, 32);
+    std::memcpy(dst + n - 32, src + n - 32, 32);
+  } else if (n >= 16) {
+    std::memcpy(dst, src, 16);
+    std::memcpy(dst + n - 16, src + n - 16, 16);
+  } else if (n >= 8) {
+    std::memcpy(dst, src, 8);
+    std::memcpy(dst + n - 8, src + n - 8, 8);
+  } else if (n >= 4) {
+    std::memcpy(dst, src, 4);
+    std::memcpy(dst + n - 4, src + n - 4, 4);
+  } else {
+    for (size_t i = 0; i < n; i++) {
+      dst[i] = src[i];
+    }
+  }
+}
+
+// How often check_blocks looks for encodings that have failed.
+constexpr size_t stride = 16 * 64;
+
+// Checks the full 64-byte blocks starting before 'end', from 'idx' on, for the
+// encodings in 'active' (the template parameters may include more). Every
+// 1024 bytes and at the end, it removes from 'active' the encodings that have
+// failed, and returns if there are any, so that the caller stops checking
+// them. Returns the index of the first block that was not checked.
+template <bool check_utf8, bool check_utf16, bool check_utf32>
+size_t check_blocks(checkers &c, const uint8_t *input, size_t idx, size_t end,
+                    int &active) {
+  while (true) {
+    const size_t stop = (end - idx > stride) ? idx + stride : end;
+    for (; idx < stop; idx += 64) {
+      const simd::simd8x64<uint8_t> in(input + idx);
+      c.check_block<check_utf8, check_utf16, check_utf32>(in);
+    }
+    const int valid = c.still_valid(active);
+    if (idx >= end || valid != active) {
+      active = valid;
+      return idx;
+    }
+  }
+}
+
+int detect_encodings(const char *input, size_t length) {
+  if (length % 2 == 1 && length < 1024) {
+    // Only UTF-8 is possible, and the input is too short for stopping early
+    // to pay off.
+    return utf8_validation::generic_validate_utf8(input, length)
+               ? encoding_type::UTF8
+               : 0;
+  }
+  // We check UTF-8, UTF-16LE and UTF-32LE in a single pass over the input.
+  // An encoding that has failed is no longer checked, and we stop as soon as
+  // all of them have failed.
+  int active = encoding_type::UTF8;
+  if (length % 2 == 0) {
+    active |= encoding_type::UTF16_LE;
+  }
+  if (length % 4 == 0) {
+    active |= encoding_type::UTF32_LE;
+  }
+  constexpr int utf8 = encoding_type::UTF8;
+  constexpr int utf16 = encoding_type::UTF16_LE;
+  constexpr int utf32 = encoding_type::UTF32_LE;
+
+  checkers c{};
+  const uint8_t *buf = reinterpret_cast<const uint8_t *>(input);
+  // Like buf_block_reader, we leave 1 to 64 bytes for the final block, unless
+  // the input is empty.
+  const size_t end = length < 64 ? 0 : length - 64;
+  size_t idx = 0;
+  while (idx < end) {
+    switch (active) {
+    case utf8 | utf16 | utf32:
+    // Valid UTF-8 that is also valid UTF-32LE is always valid UTF-16LE: a
+    // high byte 0xD8..0xDF in a UTF-16 code unit would be a UTF-8 lead byte
+    // followed by a continuation byte, and the UTF-32 value would then exceed
+    // 0x10FFFF. So we do not specialize for UTF-8 and UTF-32 without UTF-16.
+    case utf8 | utf32:
+      idx = check_blocks<true, true, true>(c, buf, idx, end, active);
+      break;
+    case utf8 | utf16:
+      idx = check_blocks<true, true, false>(c, buf, idx, end, active);
+      break;
+    case utf8:
+      if (idx != 0) {
+        // Only UTF-8 is left, without an error so far, and validate_utf8 is
+        // faster than our loop. The bytes before idx are valid UTF-8 except
+        // that they may end with an incomplete character (or a byte that
+        // cannot start one): validate_utf8 starts with that character.
+        const size_t start = scalar::utf8::trim_partial_utf8(input, idx);
+        return utf8_validation::generic_validate_utf8(input + start,
+                                                      length - start)
+                   ? utf8
+                   : 0;
+      }
+      // Odd length: we check the first 1024 bytes here, so that we stop early
+      // if the input is not UTF-8.
+      idx = check_blocks<true, false, false>(c, buf, idx,
+                                             detail::min(end, stride), active);
+      break;
+    case utf16 | utf32:
+      idx = check_blocks<false, true, true>(c, buf, idx, end, active);
+      break;
+    case utf16:
+      idx = check_blocks<false, true, false>(c, buf, idx, end, active);
+      break;
+    case utf32:
+      idx = check_blocks<false, false, true>(c, buf, idx, end, active);
+      break;
+    default:
+      // All three encodings have failed.
+      return 0;
+    }
+  }
+
+  // The last 1 to 64 bytes.
+  if (length < 64) {
+    // Short input: copy it to a block padded with zeros. A zero byte is valid
+    // in all three encodings, and a high surrogate followed by the padding is
+    // caught.
+    if (length != 0) {
+      uint8_t block[64]{};
+      copy_short(block, buf, length);
+      const simd::simd8x64<uint8_t> in(block);
+      c.check_block<true, true, true>(in);
+    }
+    c.utf8.check_eof();
+  } else {
+    // The last 64 bytes. They start at an even index if UTF-16LE is still
+    // active, and at a multiple of four if UTF-32LE is.
+    const size_t start = length - 64;
+    const simd::simd8x64<uint8_t> in(buf + start);
+    if (idx == start) {
+      // They form a full block that has not been checked.
+      if (active & utf8) {
+        c.utf8.check_next_input(in);
+        c.utf8.check_eof();
+      }
+      if (active & utf16) {
+        c.utf16.check(in);
+      }
+    } else {
+      // They overlap the bytes already checked.
+      if (active & utf8) {
+        // Same as validate_utf8, it also calls check_eof().
+        utf8_validation::check_remainder(c.utf8, buf, length, idx);
+      }
+      if (active & utf16) {
+        c.utf16.check<true>(in);
+      }
+    }
+    if (active & utf32) {
+      // Checking values again does not change the result.
+      c.utf32.check(in);
+    }
+  }
+
+  int out = 0;
+  if ((active & utf8) && !c.utf8.errors()) {
+    out |= utf8;
+  }
+  if ((active & utf16) && !c.utf16.errors_at_eof()) {
+    out |= utf16;
+  }
+  if ((active & utf32) && !c.utf32.errors()) {
+    out |= utf32;
+  }
+  return out;
+}
+
+} // namespace encoding_detection
+} // unnamed namespace
+} // namespace lsx
+} // namespace simdutf
+/* end file src\generic\detect_encodings.h */
+#endif // SIMDUTF_FEATURE_DETECT_ENCODING
+
 //
 // Implementation-specific overrides
 //
@@ -68864,26 +73422,10 @@ implementation::detect_encodings(const char *input,
                                  size_t length) const noexcept {
   // If there is a BOM, then we trust it.
   auto bom_encoding = simdutf::BOM::check_bom(input, length);
-  // todo: reimplement as a one-pass algorithm.
   if (bom_encoding != encoding_type::unspecified) {
     return bom_encoding;
   }
-  int out = 0;
-  if (validate_utf8(input, length)) {
-    out |= encoding_type::UTF8;
-  }
-  if ((length % 2) == 0) {
-    if (validate_utf16le(reinterpret_cast<const char16_t *>(input),
-                         length / 2)) {
-      out |= encoding_type::UTF16_LE;
-    }
-  }
-  if ((length % 4) == 0) {
-    if (validate_utf32(reinterpret_cast<const char32_t *>(input), length / 4)) {
-      out |= encoding_type::UTF32_LE;
-    }
-  }
-  return out;
+  return encoding_detection::detect_encodings(input, length);
 }
 #endif // SIMDUTF_FEATURE_DETECT_ENCODING
 
@@ -70500,6 +75042,13 @@ bool simdutf_base64_valid_utf16(char16_t input, simdutf_base64_options options);
 #endif /* SIMDUTF_C_H */
 /* end file include\simdutf_c.h */
 
+/* The C wrapper depends on the library features. Only expose the C API
+   (and the conversion helpers it uses) when all relevant features are
+   enabled. This helps the single-header generator to omit the C wrapper
+   when features are disabled, and avoids unused-function warnings. */
+// clang-format off
+#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32 && SIMDUTF_FEATURE_LATIN1 && SIMDUTF_FEATURE_ASCII && SIMDUTF_FEATURE_BASE64 && SIMDUTF_FEATURE_DETECT_ENCODING
+// clang-format on
 static simdutf_result to_c_result(const simdutf::result &r) {
   simdutf_result out;
   out.error = static_cast<simdutf_error_code>(r.error);
@@ -70558,13 +75107,6 @@ from_c_utf8_to_utf16_result(const simdutf_utf8_to_utf16_result *r) {
   return out;
 }
 
-/* The C wrapper depends on the library features. Only expose the C API
-   when all relevant feature is enabled. This helps the
-   single-header generator to omit the C wrapper when features are
-   disabled. */
-// clang-format off
-#if SIMDUTF_FEATURE_UTF8 && SIMDUTF_FEATURE_UTF16 && SIMDUTF_FEATURE_UTF32 && SIMDUTF_FEATURE_LATIN1 && SIMDUTF_FEATURE_ASCII && SIMDUTF_FEATURE_BASE64 && SIMDUTF_FEATURE_DETECT_ENCODING
-// clang-format on
 extern "C" {
 
 bool simdutf_validate_utf8(const char *buf, size_t len) {

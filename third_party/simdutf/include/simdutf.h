@@ -1,4 +1,4 @@
-/* auto-generated on 2026-10-05 10:02:05 -0400. Do not edit! */
+/* auto-generated on 2026-12-05 11:43:23 -0500. Do not edit! */
 /* begin file include\simdutf.h */
 #ifndef SIMDUTF_H
 #define SIMDUTF_H
@@ -220,8 +220,10 @@
         // users should update to GCC 15 or better.
         #define SIMDUTF_IMPLEMENTATION_LASX 0
       #endif
+    #elif defined(__clang__)
+      // LLVM supports runtime dispatch for LASX, see simdutf/lasx/intrinsics.h.
     #else
-      // We are not using GCC, so we assume that we can support runtime dispatch
+      // We are not using GCC or LLVM, so we do not support runtime dispatch
       // for LASX. https://godbolt.org/z/jcMnrjYhs
       #define SIMDUTF_IMPLEMENTATION_LASX 0
     #endif
@@ -609,6 +611,20 @@
   #define simdutf_maybe_unused
 #endif
 
+#if SIMDUTF_CPLUSPLUS > 202302L && defined(__has_cpp_attribute)
+  #if __has_cpp_attribute(indeterminate)
+    #define simdutf_indeterminate [[indeterminate]]
+  #endif
+#endif
+#if !defined(simdutf_indeterminate) && defined(__has_attribute)
+  #if __has_attribute(uninitialized)
+    #define simdutf_indeterminate __attribute__((uninitialized))
+  #endif
+#endif
+#ifndef simdutf_indeterminate
+  #define simdutf_indeterminate
+#endif
+
 #endif // SIMDUTF_COMMON_DEFS_H
 /* end file include\simdutf\common_defs.h */
 /* begin file include\simdutf\encoding_types.h */
@@ -989,7 +1005,7 @@ SIMDUTF_DISABLE_UNDESIRED_WARNINGS
 #define SIMDUTF_SIMDUTF_VERSION_H
 
 /** The version of simdutf being used (major.minor.revision) */
-#define SIMDUTF_VERSION "9.2.1"
+#define SIMDUTF_VERSION "9.5.1"
 
 namespace simdutf {
 enum {
@@ -1000,7 +1016,7 @@ enum {
   /**
    * The minor version (major.MINOR.revision) of simdutf being used.
    */
-  SIMDUTF_VERSION_MINOR = 2,
+  SIMDUTF_VERSION_MINOR = 5,
   /**
    * The revision (major.minor.REVISION) of simdutf being used.
    */
@@ -1661,6 +1677,42 @@ concept output_span_of_byte_like = requires(T &t) {
   { *t.data() } noexcept -> is_byte_like;
   { *t.data() } noexcept -> is_mutable;
 };
+
+  #if SIMDUTF_CPLUSPLUS23
+// Give the scalar base64 code a char copy of a non-char span (constexpr only).
+template <typename F> constexpr auto with_char_input(const auto &input, F &&f) {
+  using T = std::remove_cvref_t<decltype(*input.data())>;
+  if constexpr (std::is_same_v<T, char>) {
+    return f(input.data());
+  } else {
+    char *copy = new char[input.size()];
+    for (std::size_t i = 0; i < input.size(); i++) {
+      copy[i] = static_cast<char>(input.data()[i]);
+    }
+    auto r = f(static_cast<const char *>(copy));
+    delete[] copy;
+    return r;
+  }
+}
+
+// Copy back only the written(r) bytes, leaving the rest of the output alone.
+template <typename F, typename W>
+constexpr auto with_char_output(auto &&output, F &&f, W &&written) {
+  using T = std::remove_cvref_t<decltype(*output.data())>;
+  if constexpr (std::is_same_v<T, char>) {
+    return f(output.data());
+  } else {
+    char *copy = new char[output.size()];
+    auto r = f(copy);
+    const std::size_t n = written(r);
+    for (std::size_t i = 0; i < n; i++) {
+      output.data()[i] = static_cast<T>(copy[i]);
+    }
+    delete[] copy;
+    return r;
+  }
+}
+  #endif // SIMDUTF_CPLUSPLUS23
 
 /**
  * a pointer like object, when indexed, results in a byte like result.
@@ -5106,12 +5158,14 @@ simdutf_constexpr23 size_t maximal_subpart(InputPtr ptr, size_t n) noexcept {
 
 // WHATWG / Unicode substitution of maximal subparts. One U+FFFD per subpart.
 // `write == false` counts UTF-16 code units and does not store.
-template <endianness endian, bool write, typename InputPtr>
+template <endianness endian, bool write, bool record_error = false,
+          typename InputPtr>
 #if SIMDUTF_CPLUSPLUS20
   requires simdutf::detail::indexes_into_byte_like<InputPtr>
 #endif
-simdutf_constexpr23 size_t transcode_with_replacement(
-    InputPtr data, size_t len, char16_t *utf16_output) noexcept {
+simdutf_constexpr23 size_t
+transcode_with_replacement(InputPtr data, size_t len, char16_t *utf16_output,
+                           bool *saw_error = nullptr) noexcept {
   size_t i = 0;
   size_t written = 0;
   uint32_t cp = 0;
@@ -5119,6 +5173,9 @@ simdutf_constexpr23 size_t transcode_with_replacement(
   size_t seen = 0;
   uint8_t lo = 0x80;
   uint8_t hi = 0xBF;
+  if constexpr (!record_error) {
+    (void)saw_error;
+  }
   auto store = [&](uint32_t c) {
     if (c >= 0x10000) {
       c -= 0x10000;
@@ -5142,6 +5199,12 @@ simdutf_constexpr23 size_t transcode_with_replacement(
       written += 1;
     }
   };
+  auto replace = [&]() {
+    if constexpr (record_error) {
+      *saw_error = true;
+    }
+    store(0xFFFD);
+  };
   while (i < len) {
     if (needed == 0 && i + 16 <= len) {
 #if SIMDUTF_CPLUSPLUS23
@@ -5161,6 +5224,15 @@ simdutf_constexpr23 size_t transcode_with_replacement(
         }
       }
     }
+    if (needed == 0) {
+      while (i < len && uint8_t(static_cast<unsigned char>(data[i])) < 0x80) {
+        store(uint8_t(static_cast<unsigned char>(data[i])));
+        i++;
+      }
+      if (i == len) {
+        break;
+      }
+    }
     const uint8_t b = uint8_t(static_cast<unsigned char>(data[i]));
     if (needed == 0) {
       i++;
@@ -5170,7 +5242,7 @@ simdutf_constexpr23 size_t transcode_with_replacement(
         store(b);
       } else if (b <= 0xDF) {
         if (b < 0xC2) {
-          store(0xFFFD);
+          replace();
         } else {
           needed = 1;
           cp = b & 0x1F;
@@ -5192,7 +5264,7 @@ simdutf_constexpr23 size_t transcode_with_replacement(
         needed = 3;
         cp = b & 0x07;
       } else {
-        store(0xFFFD);
+        replace();
       }
       continue;
     }
@@ -5202,7 +5274,7 @@ simdutf_constexpr23 size_t transcode_with_replacement(
       cp = 0;
       lo = 0x80;
       hi = 0xBF;
-      store(0xFFFD);
+      replace();
       continue;
     }
     i++;
@@ -5218,7 +5290,7 @@ simdutf_constexpr23 size_t transcode_with_replacement(
     }
   }
   if (needed != 0) {
-    store(0xFFFD);
+    replace();
   }
   return written;
 }
@@ -5240,6 +5312,17 @@ simdutf_constexpr23 size_t count_with_replacement(InputPtr data,
                                                   size_t len) noexcept {
   return transcode_with_replacement<endianness::LITTLE, false>(data, len,
                                                                nullptr);
+}
+
+template <typename InputPtr>
+#if SIMDUTF_CPLUSPLUS20
+  requires simdutf::detail::indexes_into_byte_like<InputPtr>
+#endif
+simdutf_constexpr23 size_t count_with_replacement(InputPtr data, size_t len,
+                                                  bool &saw_error) noexcept {
+  saw_error = false;
+  return transcode_with_replacement<endianness::LITTLE, false, true>(
+      data, len, nullptr, &saw_error);
 }
 
 template <typename InputPtr>
@@ -6966,7 +7049,7 @@ convert_utf8_to_utf16be(const detail::input_span_of_byte_like auto &utf8_input,
  * @param latin1_output  the pointer to buffer that can hold conversion result
  * @return a result pair struct (of type simdutf::result containing the two
  * fields error and count) with an error code and either position of the error
- * (in the input in code units) if any, or the number of code units validated if
+ * (in the input in code units) if any, or the number of bytes written if
  * successful.
  */
 simdutf_warn_unused result convert_utf8_to_latin1_with_errors(
@@ -7609,7 +7692,10 @@ utf8_length_from_latin1(
  * format.
  *
  * This function does not validate the input. It is acceptable to pass invalid
- * UTF-8 strings but in such cases the result is implementation defined.
+ * UTF-8 strings. The result is then implementation defined, but it remains a
+ * safe buffer size: convert_utf8_to_latin1 and
+ * convert_utf8_to_latin1_with_errors never write more bytes than this
+ * function returns, even when they reject the input.
  *
  * This function is not BOM-aware.
  *
@@ -7644,7 +7730,13 @@ latin1_length_from_utf8(
  * in UTF-16LE format.
  *
  * This function does not validate the input. It is acceptable to pass invalid
- * UTF-8 strings but in such cases the result is implementation defined.
+ * UTF-8 strings. The result is then implementation defined, but it remains a
+ * safe buffer size: convert_utf8_to_utf16, convert_utf8_to_utf16le,
+ * convert_utf8_to_utf16be and their _with_errors variants never write more
+ * char16_t than this function returns, even when they reject the input. To
+ * transcode invalid input instead of rejecting it, use
+ * utf16_length_from_utf8_with_replacement and
+ * convert_utf8_to_utf16_with_replacement.
  *
  * This function is not BOM-aware.
  *
@@ -7733,7 +7825,10 @@ simdutf_really_inline
  * This function is equivalent to count_utf8
  *
  * This function does not validate the input. It is acceptable to pass invalid
- * UTF-8 strings but in such cases the result is implementation defined.
+ * UTF-8 strings. The result is then implementation defined, but it remains a
+ * safe buffer size: convert_utf8_to_utf32 and convert_utf8_to_utf32_with_errors
+ * never write more char32_t than this function returns, even when they reject
+ * the input.
  *
  * This function is not BOM-aware.
  *
@@ -9010,7 +9105,10 @@ convert_valid_utf16be_to_utf32(std::span<const char16_t> valid_utf16_input,
  * string would require in UTF-8 format.
  *
  * This function does not validate the input. It is acceptable to pass invalid
- * UTF-16 strings but in such cases the result is implementation defined.
+ * UTF-16 strings. The result is then implementation defined, but it remains a
+ * safe buffer size: convert_utf16_to_utf8 and convert_utf16_to_utf8_with_errors
+ * never write more bytes than this function returns, even when they reject
+ * the input.
  *
  * @param input         the UTF-16 string to convert
  * @param length        the length of the string in 2-byte code units (char16_t)
@@ -9076,7 +9174,10 @@ utf8_length_from_utf16_with_replacement(
  * format.
  *
  * This function does not validate the input. It is acceptable to pass invalid
- * UTF-16 strings but in such cases the result is implementation defined.
+ * UTF-16 strings. The result is then implementation defined, but it remains a
+ * safe buffer size: convert_utf16le_to_utf8 and
+ * convert_utf16le_to_utf8_with_errors never write more bytes than this function
+ * returns, even when they reject the input.
  *
  * @param input         the UTF-16LE string to convert
  * @param length        the length of the string in 2-byte code units (char16_t)
@@ -9105,7 +9206,10 @@ utf8_length_from_utf16le(std::span<const char16_t> valid_utf16_input) noexcept {
  * format.
  *
  * This function does not validate the input. It is acceptable to pass invalid
- * UTF-16 strings but in such cases the result is implementation defined.
+ * UTF-16 strings. The result is then implementation defined, but it remains a
+ * safe buffer size: convert_utf16be_to_utf8 and
+ * convert_utf16be_to_utf8_with_errors never write more bytes than this function
+ * returns, even when they reject the input.
  *
  * @param input         the UTF-16BE string to convert
  * @param length        the length of the string in 2-byte code units (char16_t)
@@ -10259,6 +10363,7 @@ find(const char16_t *start, const char16_t *end, char16_t character) noexcept {
 /* begin file include\simdutf\base64_tables.h */
 #ifndef SIMDUTF_BASE64_TABLES_H
 #define SIMDUTF_BASE64_TABLES_H
+#include <array>
 #include <cstdint>
 
 namespace simdutf {
@@ -10326,6 +10431,17 @@ constexpr char e2[256] = {
     'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v',
     'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+',
     '/'};
+
+constexpr std::array<std::array<char, 2>, 4096> make_encode_pairs() {
+  std::array<std::array<char, 2>, 4096> pairs{};
+  for (size_t i = 0; i < pairs.size(); i++) {
+    pairs[i][0] = e1[i >> 6];
+    pairs[i][1] = e1[i & 63];
+  }
+  return pairs;
+}
+
+constexpr auto encode_pairs = make_encode_pairs();
 
 constexpr uint32_t d0[256] = {
     0x01ffffff, 0x01ffffff, 0x01ffffff, 0x01ffffff, 0x01ffffff, 0x01ffffff,
@@ -10569,6 +10685,17 @@ constexpr char e2[256] = {
     'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v',
     'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-',
     '_'};
+
+constexpr std::array<std::array<char, 2>, 4096> make_encode_pairs() {
+  std::array<std::array<char, 2>, 4096> pairs{};
+  for (size_t i = 0; i < pairs.size(); i++) {
+    pairs[i][0] = e1[i >> 6];
+    pairs[i][1] = e1[i & 63];
+  }
+  return pairs;
+}
+
+constexpr auto encode_pairs = make_encode_pairs();
 
 constexpr uint32_t d0[256] = {
     0x01ffffff, 0x01ffffff, 0x01ffffff, 0x01ffffff, 0x01ffffff, 0x01ffffff,
@@ -11151,12 +11278,26 @@ static_assert(to_base64_url_value[uint8_t('_')] == 63,
 
 #include <cstddef>
 #include <cstdint>
+#include <array>
 #include <cstring>
+#include <type_traits>
 
 namespace simdutf {
 namespace scalar {
 namespace {
 namespace base64 {
+
+simdutf_really_inline simdutf_constexpr23 void
+copy_encode_pair(char *dst, const std::array<char, 2> &pair) {
+#if SIMDUTF_CPLUSPLUS23
+  if (std::is_constant_evaluated()) {
+    dst[0] = pair[0];
+    dst[1] = pair[1];
+    return;
+  }
+#endif
+  std::memcpy(dst, pair.data(), pair.size());
+}
 
 // This function is not expected to be fast. Do not use in long loops.
 // In most instances you should be using is_ignorable.
@@ -11352,6 +11493,55 @@ simdutf_constexpr23 full_result base64_tail_decode_impl(
   size_t idx;
   uint8_t buffer[4];
   while (true) {
+    while (srcend - src >= 12 && (!check_capacity || dstend - dst >= 9) &&
+           is_eight_byte(src[0]) && is_eight_byte(src[1]) &&
+           is_eight_byte(src[2]) && is_eight_byte(src[3]) &&
+           is_eight_byte(src[4]) && is_eight_byte(src[5]) &&
+           is_eight_byte(src[6]) && is_eight_byte(src[7]) &&
+           is_eight_byte(src[8]) && is_eight_byte(src[9]) &&
+           is_eight_byte(src[10]) && is_eight_byte(src[11])) {
+      const uint32_t x0 = d0[uint8_t(src[0])] | d1[uint8_t(src[1])] |
+                          d2[uint8_t(src[2])] | d3[uint8_t(src[3])];
+      const uint32_t x1 = d0[uint8_t(src[4])] | d1[uint8_t(src[5])] |
+                          d2[uint8_t(src[6])] | d3[uint8_t(src[7])];
+      const uint32_t x2 = d0[uint8_t(src[8])] | d1[uint8_t(src[9])] |
+                          d2[uint8_t(src[10])] | d3[uint8_t(src[11])];
+      if ((x0 | x1 | x2) >= 0x01FFFFFF) {
+        break;
+      }
+#if SIMDUTF_IS_BIG_ENDIAN
+      dst[0] = static_cast<char>(x0);
+      dst[1] = static_cast<char>(x0 >> 8);
+      dst[2] = static_cast<char>(x0 >> 16);
+      dst[3] = static_cast<char>(x1);
+      dst[4] = static_cast<char>(x1 >> 8);
+      dst[5] = static_cast<char>(x1 >> 16);
+      dst[6] = static_cast<char>(x2);
+      dst[7] = static_cast<char>(x2 >> 8);
+      dst[8] = static_cast<char>(x2 >> 16);
+#else
+      const uint64_t word =
+          uint64_t(x0) | (uint64_t(x1) << 24) | (uint64_t(x2) << 48);
+  #if SIMDUTF_CPLUSPLUS23
+      if (std::is_constant_evaluated()) {
+        dst[0] = static_cast<char>(x0);
+        dst[1] = static_cast<char>(x0 >> 8);
+        dst[2] = static_cast<char>(x0 >> 16);
+        dst[3] = static_cast<char>(x1);
+        dst[4] = static_cast<char>(x1 >> 8);
+        dst[5] = static_cast<char>(x1 >> 16);
+        dst[6] = static_cast<char>(x2);
+        dst[7] = static_cast<char>(x2 >> 8);
+      } else
+  #endif
+      {
+        std::memcpy(dst, &word, sizeof(word));
+      }
+      dst[8] = static_cast<char>(x2 >> 16);
+#endif
+      src += 12;
+      dst += 9;
+    }
     while (srcend - src >= 4 && is_eight_byte(src[0]) &&
            is_eight_byte(src[1]) && is_eight_byte(src[2]) &&
            is_eight_byte(src[3]) &&
@@ -11558,13 +11748,152 @@ patch_tail_result(full_result r, size_t previous_input, size_t previous_output,
   return r;
 }
 
+simdutf_really_inline simdutf_constexpr23 void
+tail_encode_base64_quantum(char *dst, const char *src,
+                           const std::array<char, 2> *pairs) {
+  const uint32_t value = (uint32_t(uint8_t(src[0])) << 16) |
+                         (uint32_t(uint8_t(src[1])) << 8) | uint8_t(src[2]);
+  copy_encode_pair(dst, pairs[value >> 12]);
+  copy_encode_pair(dst + 2, pairs[value & 0xFFF]);
+}
+
+simdutf_really_inline simdutf_constexpr23 size_t tail_encode_base64_short_impl(
+    char *dst, const char *src, size_t srclen, base64_options options) {
+  const auto *pairs = (options & base64_url)
+                          ? tables::base64::base64_url::encode_pairs.data()
+                          : tables::base64::base64_default::encode_pairs.data();
+  const bool use_padding =
+      ((options & base64_url) == 0) ^
+      ((options & base64_reverse_padding) == base64_reverse_padding);
+
+#define SIMDUTF_BASE64_ENCODE_QUANTUM(index)                                   \
+  tail_encode_base64_quantum(dst + (index) * 4, src + (index) * 3, pairs)
+#define SIMDUTF_BASE64_ENCODE_TAIL1(index)                                     \
+  do {                                                                         \
+    const uint32_t value = uint32_t(uint8_t(src[(index) * 3])) << 16;          \
+    copy_encode_pair(dst + (index) * 4, pairs[value >> 12]);                   \
+    if (use_padding) {                                                         \
+      dst[(index) * 4 + 2] = '=';                                              \
+      dst[(index) * 4 + 3] = '=';                                              \
+    }                                                                          \
+  } while (false)
+#define SIMDUTF_BASE64_ENCODE_TAIL2(index)                                     \
+  do {                                                                         \
+    const uint32_t value = (uint32_t(uint8_t(src[(index) * 3])) << 16) |       \
+                           (uint32_t(uint8_t(src[(index) * 3 + 1])) << 8);     \
+    copy_encode_pair(dst + (index) * 4, pairs[value >> 12]);                   \
+    dst[(index) * 4 + 2] = pairs[value & 0xFFF][0];                            \
+    if (use_padding) {                                                         \
+      dst[(index) * 4 + 3] = '=';                                              \
+    }                                                                          \
+  } while (false)
+
+  switch (srclen) {
+  case 11:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(1);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(2);
+    SIMDUTF_BASE64_ENCODE_TAIL2(3);
+    return 15 + size_t(use_padding);
+  case 10:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(1);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(2);
+    SIMDUTF_BASE64_ENCODE_TAIL1(3);
+    return 14 + 2 * size_t(use_padding);
+  case 9:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(1);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(2);
+    return 12;
+  case 8:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(1);
+    SIMDUTF_BASE64_ENCODE_TAIL2(2);
+    return 11 + size_t(use_padding);
+  case 7:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(1);
+    SIMDUTF_BASE64_ENCODE_TAIL1(2);
+    return 10 + 2 * size_t(use_padding);
+  case 6:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_QUANTUM(1);
+    return 8;
+  case 5:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_TAIL2(1);
+    return 7 + size_t(use_padding);
+  case 4:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    SIMDUTF_BASE64_ENCODE_TAIL1(1);
+    return 6 + 2 * size_t(use_padding);
+  case 3:
+    SIMDUTF_BASE64_ENCODE_QUANTUM(0);
+    return 4;
+  case 2:
+    SIMDUTF_BASE64_ENCODE_TAIL2(0);
+    return 3 + size_t(use_padding);
+  case 1:
+    SIMDUTF_BASE64_ENCODE_TAIL1(0);
+    return 2 + 2 * size_t(use_padding);
+  default:
+    return 0;
+  }
+
+#undef SIMDUTF_BASE64_ENCODE_TAIL2
+#undef SIMDUTF_BASE64_ENCODE_TAIL1
+#undef SIMDUTF_BASE64_ENCODE_QUANTUM
+}
+
+simdutf_never_inline simdutf_constexpr23 size_t tail_encode_base64_long_impl(
+    char *dst, const char *src, size_t srclen, base64_options options) {
+  const auto *pairs = (options & base64_url)
+                          ? tables::base64::base64_url::encode_pairs.data()
+                          : tables::base64::base64_default::encode_pairs.data();
+  char *out = dst;
+  size_t i = 0;
+  for (; i + 11 < srclen; i += 12) {
+    const uint32_t v0 = (uint32_t(uint8_t(src[i])) << 16) |
+                        (uint32_t(uint8_t(src[i + 1])) << 8) |
+                        uint8_t(src[i + 2]);
+    const uint32_t v1 = (uint32_t(uint8_t(src[i + 3])) << 16) |
+                        (uint32_t(uint8_t(src[i + 4])) << 8) |
+                        uint8_t(src[i + 5]);
+    const uint32_t v2 = (uint32_t(uint8_t(src[i + 6])) << 16) |
+                        (uint32_t(uint8_t(src[i + 7])) << 8) |
+                        uint8_t(src[i + 8]);
+    const uint32_t v3 = (uint32_t(uint8_t(src[i + 9])) << 16) |
+                        (uint32_t(uint8_t(src[i + 10])) << 8) |
+                        uint8_t(src[i + 11]);
+    copy_encode_pair(out, pairs[v0 >> 12]);
+    copy_encode_pair(out + 2, pairs[v0 & 0xFFF]);
+    copy_encode_pair(out + 4, pairs[v1 >> 12]);
+    copy_encode_pair(out + 6, pairs[v1 & 0xFFF]);
+    copy_encode_pair(out + 8, pairs[v2 >> 12]);
+    copy_encode_pair(out + 10, pairs[v2 & 0xFFF]);
+    copy_encode_pair(out + 12, pairs[v3 >> 12]);
+    copy_encode_pair(out + 14, pairs[v3 & 0xFFF]);
+    out += 16;
+  }
+  return size_t(out - dst);
+}
+
 // Returns the number of bytes written. The destination buffer must be large
 // enough. It will add padding (=) if needed.
 template <bool use_lines = false>
 simdutf_constexpr23 size_t tail_encode_base64_impl(
     char *dst, const char *src, size_t srclen, base64_options options,
     size_t line_length = simdutf::default_line_length, size_t line_offset = 0) {
-  if constexpr (use_lines) {
+  if constexpr (!use_lines) {
+    if (srclen < 12) {
+      return tail_encode_base64_short_impl(dst, src, srclen, options);
+    }
+    const size_t i = srclen - srclen % 12;
+    const size_t written = tail_encode_base64_long_impl(dst, src, i, options);
+    return written + tail_encode_base64_short_impl(dst + written, src + i,
+                                                   srclen - i, options);
+  } else {
     // sanitize line_length and starting_line_offset.
     // line_length must be greater than 3.
     if (line_length < 4) {
@@ -11572,34 +11901,35 @@ simdutf_constexpr23 size_t tail_encode_base64_impl(
     }
     simdutf_log_assert(line_offset <= line_length,
                        "line_offset should be less than line_length");
-  }
-  // By default, we use padding if we are not using the URL variant.
-  // This is check with ((options & base64_url) == 0) which returns true if we
-  // are not using the URL variant. However, we also allow 'inversion' of the
-  // convention with the base64_reverse_padding option. If the
-  // base64_reverse_padding option is set, we use padding if we are using the
-  // URL variant, and we omit it if we are not using the URL variant. This is
-  // checked with
-  // ((options & base64_reverse_padding) == base64_reverse_padding).
-  bool use_padding =
-      ((options & base64_url) == 0) ^
-      ((options & base64_reverse_padding) == base64_reverse_padding);
-  // This looks like 3 branches, but we expect the compiler to resolve this to
-  // a single branch:
-  const char *e0 = (options & base64_url) ? tables::base64::base64_url::e0
-                                          : tables::base64::base64_default::e0;
-  const char *e1 = (options & base64_url) ? tables::base64::base64_url::e1
-                                          : tables::base64::base64_default::e1;
-  const char *e2 = (options & base64_url) ? tables::base64::base64_url::e2
-                                          : tables::base64::base64_default::e2;
-  char *out = dst;
-  size_t i = 0;
-  uint8_t t1, t2, t3;
-  for (; i + 2 < srclen; i += 3) {
-    t1 = uint8_t(src[i]);
-    t2 = uint8_t(src[i + 1]);
-    t3 = uint8_t(src[i + 2]);
-    if constexpr (use_lines) {
+    // By default, we use padding if we are not using the URL variant.
+    // This is check with ((options & base64_url) == 0) which returns true if we
+    // are not using the URL variant. However, we also allow 'inversion' of the
+    // convention with the base64_reverse_padding option. If the
+    // base64_reverse_padding option is set, we use padding if we are using the
+    // URL variant, and we omit it if we are not using the URL variant. This is
+    // checked with
+    // ((options & base64_reverse_padding) == base64_reverse_padding).
+    bool use_padding =
+        ((options & base64_url) == 0) ^
+        ((options & base64_reverse_padding) == base64_reverse_padding);
+    // This looks like 3 branches, but we expect the compiler to resolve this to
+    // a single branch:
+    const char *e0 = (options & base64_url)
+                         ? tables::base64::base64_url::e0
+                         : tables::base64::base64_default::e0;
+    const char *e1 = (options & base64_url)
+                         ? tables::base64::base64_url::e1
+                         : tables::base64::base64_default::e1;
+    const char *e2 = (options & base64_url)
+                         ? tables::base64::base64_url::e2
+                         : tables::base64::base64_default::e2;
+    char *out = dst;
+    size_t i = 0;
+    uint8_t t1, t2, t3;
+    for (; i + 2 < srclen; i += 3) {
+      t1 = uint8_t(src[i]);
+      t2 = uint8_t(src[i + 1]);
+      t3 = uint8_t(src[i + 2]);
       if (line_offset + 3 >= line_length) {
         if (line_offset == line_length) {
           *out++ = '\n';
@@ -11637,19 +11967,12 @@ simdutf_constexpr23 size_t tail_encode_base64_impl(
         *out++ = e2[t3];
         line_offset += 4;
       }
-    } else {
-      *out++ = e0[t1];
-      *out++ = e1[((t1 & 0x03) << 4) | ((t2 >> 4) & 0x0F)];
-      *out++ = e1[((t2 & 0x0F) << 2) | ((t3 >> 6) & 0x03)];
-      *out++ = e2[t3];
     }
-  }
-  switch (srclen - i) {
-  case 0:
-    break;
-  case 1:
-    t1 = uint8_t(src[i]);
-    if constexpr (use_lines) {
+    switch (srclen - i) {
+    case 0:
+      break;
+    case 1:
+      t1 = uint8_t(src[i]);
       if (use_padding) {
         if (line_offset + 3 >= line_length) {
           if (line_offset == line_length) {
@@ -11703,19 +12026,10 @@ simdutf_constexpr23 size_t tail_encode_base64_impl(
           *out++ = e1[(uint8_t(src[i]) & 0x03) << 4];
         }
       }
-    } else {
-      *out++ = e0[t1];
-      *out++ = e1[(t1 & 0x03) << 4];
-      if (use_padding) {
-        *out++ = '=';
-        *out++ = '=';
-      }
-    }
-    break;
-  default: /* case 2 */
-    t1 = uint8_t(src[i]);
-    t2 = uint8_t(src[i + 1]);
-    if constexpr (use_lines) {
+      break;
+    default: /* case 2 */
+      t1 = uint8_t(src[i]);
+      t2 = uint8_t(src[i + 1]);
       if (use_padding) {
         if (line_offset + 3 >= line_length) {
           if (line_offset == line_length) {
@@ -11778,16 +12092,9 @@ simdutf_constexpr23 size_t tail_encode_base64_impl(
           *out++ = e2[(t2 & 0x0F) << 2];
         }
       }
-    } else {
-      *out++ = e0[t1];
-      *out++ = e1[((t1 & 0x03) << 4) | ((t2 >> 4) & 0x0F)];
-      *out++ = e2[(t2 & 0x0F) << 2];
-      if (use_padding) {
-        *out++ = '=';
-      }
     }
+    return (size_t)(out - dst);
   }
-  return (size_t)(out - dst);
 }
 
 // Returns the number of bytes written. The destination buffer must be large
@@ -12011,8 +12318,12 @@ base64_length_from_binary_with_lines(size_t length, base64_options options,
   if (line_length < 4) {
     line_length = 4;
   }
-  size_t lines =
-      (base64_length + line_length - 1) / line_length; // number of lines
+  // number of lines, rounded up without computing base64_length + line_length,
+  // which wraps around when line_length is close to SIZE_MAX
+  size_t lines = base64_length / line_length;
+  if (base64_length % line_length != 0) {
+    lines++;
+  }
   return base64_length + lines - 1;
 }
 
@@ -12179,8 +12490,9 @@ binary_length_from_base64(
     const detail::input_span_of_byte_like auto &input) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::binary_length_from_base64(input.data(),
-                                                     input.size());
+    return detail::with_char_input(input, [&](auto in) {
+      return scalar::base64::binary_length_from_base64(in, input.size());
+    });
   } else
     #endif
   {
@@ -12289,9 +12601,15 @@ base64_to_binary(
     last_chunk_handling_options last_chunk_options = loose) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::base64_to_binary_details_impl(
-        input.data(), input.size(), binary_output.data(), options,
-        last_chunk_options);
+    return detail::with_char_input(input, [&](auto in) {
+      return detail::with_char_output(
+          binary_output,
+          [&](char *out) {
+            return scalar::base64::base64_to_binary_details_impl(
+                in, input.size(), out, options, last_chunk_options);
+          },
+          [](const full_result &r) { return r.output_count; });
+    });
   } else
     #endif
   {
@@ -12363,8 +12681,15 @@ binary_to_base64(const detail::input_span_of_byte_like auto &input,
                  base64_options options = base64_default) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::tail_encode_base64(
-        binary_output.data(), input.data(), input.size(), options);
+    return detail::with_char_input(input, [&](const char *in) {
+      return detail::with_char_output(
+          binary_output,
+          [&](char *out) {
+            return scalar::base64::tail_encode_base64(out, in, input.size(),
+                                                      options);
+          },
+          [](std::size_t n) { return n; });
+    });
   } else
     #endif
   {
@@ -12412,8 +12737,15 @@ binary_to_base64_with_lines(
     base64_options options = base64_default) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::tail_encode_base64_impl<true>(
-        binary_output.data(), input.data(), input.size(), options, line_length);
+    return detail::with_char_input(input, [&](const char *in) {
+      return detail::with_char_output(
+          binary_output,
+          [&](char *out) {
+            return scalar::base64::tail_encode_base64_impl<true>(
+                out, in, input.size(), options, line_length);
+          },
+          [](std::size_t n) { return n; });
+    });
   } else
     #endif
   {
@@ -12551,9 +12883,13 @@ base64_to_binary(
     last_chunk_handling_options last_chunk_options = loose) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::base64_to_binary_details_impl(
-        input.data(), input.size(), binary_output.data(), options,
-        last_chunk_options);
+    return detail::with_char_output(
+        binary_output,
+        [&](auto out) {
+          return scalar::base64::base64_to_binary_details_impl(
+              input.data(), input.size(), out, options, last_chunk_options);
+        },
+        [](const full_result &r) { return r.output_count; });
   } else
     #endif
   {
@@ -12625,9 +12961,15 @@ base64_to_binary_details(
     last_chunk_handling_options last_chunk_options = loose) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::base64_to_binary_details_impl(
-        input.data(), input.size(), binary_output.data(), options,
-        last_chunk_options);
+    return detail::with_char_input(input, [&](auto in) {
+      return detail::with_char_output(
+          binary_output,
+          [&](char *out) {
+            return scalar::base64::base64_to_binary_details_impl(
+                in, input.size(), out, options, last_chunk_options);
+          },
+          [](const full_result &r) { return r.output_count; });
+    });
   } else
     #endif
   {
@@ -12701,9 +13043,13 @@ base64_to_binary_details(
     last_chunk_handling_options last_chunk_options = loose) noexcept {
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    return scalar::base64::base64_to_binary_details_impl(
-        input.data(), input.size(), binary_output.data(), options,
-        last_chunk_options);
+    return detail::with_char_output(
+        binary_output,
+        [&](auto out) {
+          return scalar::base64::base64_to_binary_details_impl(
+              input.data(), input.size(), out, options, last_chunk_options);
+        },
+        [](const full_result &r) { return r.output_count; });
   } else
     #endif
   {
@@ -13371,7 +13717,7 @@ public:
    * @param latin1_output  the pointer to buffer that can hold conversion result
    * @return a result pair struct (of type simdutf::result containing the two
    * fields error and count) with an error code and either position of the error
-   * (in the input in code units) if any, or the number of code units validated
+   * (in the input in code units) if any, or the number of bytes written
    * if successful.
    */
   simdutf_warn_unused virtual result
@@ -13447,7 +13793,7 @@ public:
    * @param utf16_output  the pointer to buffer that can hold conversion result
    * @return a result pair struct (of type simdutf::result containing the two
    * fields error and count) with an error code and either position of the error
-   * (in the input in code units) if any, or the number of code units validated
+   * (in the input in code units) if any, or the number of char16_t written
    * if successful.
    */
   simdutf_warn_unused virtual result convert_utf8_to_utf16le_with_errors(
@@ -13466,7 +13812,7 @@ public:
    * @param utf16_output  the pointer to buffer that can hold conversion result
    * @return a result pair struct (of type simdutf::result containing the two
    * fields error and count) with an error code and either position of the error
-   * (in the input in code units) if any, or the number of code units validated
+   * (in the input in code units) if any, or the number of char16_t written
    * if successful.
    */
   simdutf_warn_unused virtual result convert_utf8_to_utf16be_with_errors(
@@ -13606,7 +13952,9 @@ public:
    * require in UTF-16LE format.
    *
    * This function does not validate the input. It is acceptable to pass invalid
-   * UTF-8 strings but in such cases the result is implementation defined.
+   * UTF-8 strings. The result is then implementation defined, but it remains a
+   * safe buffer size for convert_utf8_to_utf16le, convert_utf8_to_utf16be and
+   * their _with_errors variants, even when they reject the input.
    *
    * @param input         the UTF-8 string to process
    * @param length        the length of the string in bytes
@@ -13623,7 +13971,9 @@ public:
    * require in UTF-32 format.
    *
    * This function is equivalent to count_utf8. It is acceptable to pass invalid
-   * UTF-8 strings but in such cases the result is implementation defined.
+   * UTF-8 strings. The result is then implementation defined, but it remains a
+   * safe buffer size for convert_utf8_to_utf32 and
+   * convert_utf8_to_utf32_with_errors, even when they reject the input.
    *
    * This function does not validate the input.
    *
@@ -14056,7 +14406,10 @@ public:
    * UTF-8 format.
    *
    * This function does not validate the input. It is acceptable to pass invalid
-   * UTF-16 strings but in such cases the result is implementation defined.
+   * UTF-16 strings. The result is then implementation defined, but it remains a
+   * safe buffer size: convert_utf16le_to_utf8 and
+   * convert_utf16le_to_utf8_with_errors never write more bytes than this
+   * function returns, even when they reject the input.
    *
    * This function is not BOM-aware.
    *
@@ -14074,7 +14427,10 @@ public:
    * UTF-8 format.
    *
    * This function does not validate the input. It is acceptable to pass invalid
-   * UTF-16 strings but in such cases the result is implementation defined.
+   * UTF-16 strings. The result is then implementation defined, but it remains a
+   * safe buffer size: convert_utf16be_to_utf8 and
+   * convert_utf16be_to_utf8_with_errors never write more bytes than this
+   * function returns, even when they reject the input.
    *
    * This function is not BOM-aware.
    *
@@ -14429,7 +14785,10 @@ public:
    * format.
    *
    * This function does not validate the input. It is acceptable to pass invalid
-   * UTF-8 strings but in such cases the result is implementation defined.
+   * UTF-8 strings. The result is then implementation defined, but it remains a
+   * safe buffer size: convert_utf8_to_latin1 and
+   * convert_utf8_to_latin1_with_errors never write more bytes than this
+   * function returns, even when they reject the input.
    *
    * @param input         the UTF-8 string to convert
    * @param length        the length of the string in byte
@@ -15182,7 +15541,9 @@ simdutf_warn_unused simdutf_constexpr23 result base64_to_binary_safe_impl(
     return {r.error, input_position};
   }
 
-  if (done_with_partial) {
+  const bool ignore_garbage = (options & base64_default_accept_garbage) != 0;
+  if (done_with_partial || (ignore_garbage && input_position > 0 &&
+                            input[input_position - 1] == '=')) {
     // We are done. We have decoded everything.
     outlen = output_position;
     return {simdutf::error_code::SUCCESS, input_position};
@@ -15207,7 +15568,8 @@ simdutf_warn_unused simdutf_constexpr23 result base64_to_binary_safe_impl(
     outlen = output_position;
     return {r.error, input_position};
   }
-  if (input_position < length) {
+  if (input_position < length && !(ignore_garbage && input_position > 0 &&
+                                   input[input_position - 1] == '=')) {
     // We cannot process the entire input in one go, so we need to
     // process it in two steps: first the fast path, then the slow path.
     // In some cases, the processing might 'eat up' trailing ignorable
@@ -15247,17 +15609,16 @@ simdutf_really_inline
   size_t outlen = binary_output.size();
     #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    using CInput = std::decay_t<decltype(*input.data())>;
-    static_assert(std::is_same_v<CInput, char>,
-                  "sorry, the constexpr implementation is for now limited to "
-                  "input of type char");
-    using COutput = std::decay_t<decltype(*binary_output.data())>;
-    static_assert(std::is_same_v<COutput, char>,
-                  "sorry, the constexpr implementation is for now limited to "
-                  "output of type char");
-    auto r = base64_to_binary_safe_impl(
-        input.data(), input.size(), binary_output.data(), outlen, options,
-        last_chunk_options, decode_up_to_bad_char);
+    auto r = detail::with_char_input(input, [&](auto in) {
+      return detail::with_char_output(
+          binary_output,
+          [&](char *out) {
+            return base64_to_binary_safe_impl(in, input.size(), out, outlen,
+                                              options, last_chunk_options,
+                                              decode_up_to_bad_char);
+          },
+          [&](const auto &) { return outlen; });
+    });
     return {r, outlen};
   } else
     #endif
@@ -15286,9 +15647,14 @@ simdutf_really_inline
   size_t outlen = binary_output.size();
       #if SIMDUTF_CPLUSPLUS23
   if consteval {
-    auto r = base64_to_binary_safe_impl(
-        input.data(), input.size(), binary_output.data(), outlen, options,
-        last_chunk_options, decode_up_to_bad_char);
+    auto r = detail::with_char_output(
+        binary_output,
+        [&](auto out) {
+          return base64_to_binary_safe_impl(input.data(), input.size(), out,
+                                            outlen, options, last_chunk_options,
+                                            decode_up_to_bad_char);
+        },
+        [&](const auto &) { return outlen; });
     return {r, outlen};
   } else
       #endif

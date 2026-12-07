@@ -236,12 +236,6 @@ class printf_arg_formatter : public arg_formatter<Char> {
 
   context_type& context_;
 
-  void write_null_pointer(bool is_string = false) {
-    auto s = this->specs;
-    s.set_type(presentation_type::none);
-    write_bytes<Char>(this->out, is_string ? "(null)" : "(nil)", s);
-  }
-
   template <typename T> void write(T value) {
     detail::write<Char>(this->out, value, this->specs, this->locale);
   }
@@ -292,27 +286,20 @@ class printf_arg_formatter : public arg_formatter<Char> {
   }
 
   void operator()(const char* value) {
-    if (value)
-      write(value);
-    else
-      write_null_pointer(this->specs.type() != presentation_type::pointer);
+    if (!value && this->specs.type() != presentation_type::pointer)
+      value = "(null)";
+    write(value);
   }
 
   void operator()(const wchar_t* value) {
-    if (value)
-      write(value);
-    else
-      write_null_pointer(this->specs.type() != presentation_type::pointer);
+    if (!value && this->specs.type() != presentation_type::pointer)
+      value = L"(null)";
+    write(value);
   }
 
   void operator()(basic_string_view<Char> value) { write(value); }
 
-  void operator()(const void* value) {
-    if (value)
-      write(value);
-    else
-      write_null_pointer();
-  }
+  void operator()(const void* value) { write(value); }
 
   void operator()(typename basic_format_arg<context_type>::handle handle) {
     auto parse_ctx = parse_context<Char>({});
@@ -370,7 +357,7 @@ auto parse_header(const Char*& it, const Char* end, format_specs& specs,
       ++it;
       // Check for positional width argument like *1$
       if (it != end && *it >= '0' && *it <= '9') {
-        int width_index = parse_nonnegative_int(it, end, -1);
+        int width_index = parse_nonnegative_int(it, end, max_value<int>());
         if (it != end && *it == '$') {
           ++it;
           specs.width = static_cast<int>(
@@ -462,12 +449,14 @@ void vprintf(buffer<Char>& buf, basic_string_view<Char> format,
       ++it;
       c = it != end ? *it : 0;
       if ('0' <= c && c <= '9') {
-        specs.precision = parse_nonnegative_int(it, end, 0);
+        specs.precision = parse_nonnegative_int(it, end, -1);
+        if (specs.precision == -1) report_error("number is too big");
       } else if (c == '*') {
         ++it;
         // Check for positional precision argument like .*1$
         if (it != end && *it >= '0' && *it <= '9') {
-          int precision_index = parse_nonnegative_int(it, end, -1);
+          int precision_index =
+              parse_nonnegative_int(it, end, max_value<int>());
           if (it != end && *it == '$') {
             ++it;
             specs.precision = static_cast<int>(
@@ -494,11 +483,13 @@ void vprintf(buffer<Char>& buf, basic_string_view<Char> format,
     }
     if (specs.precision >= 0 && arg.type() == type::cstring_type) {
       auto str = arg.visit(get_cstring<Char>());
-      auto str_end = str + specs.precision;
-      auto nul = std::find(str, str_end, Char());
-      auto sv = basic_string_view<Char>(
-          str, to_unsigned(nul != str_end ? nul - str : specs.precision));
-      arg = sv;
+      if (str) {
+        auto str_end = str + specs.precision;
+        auto nul = std::find(str, str_end, Char());
+        auto sv = basic_string_view<Char>(
+            str, to_unsigned(nul != str_end ? nul - str : specs.precision));
+        arg = sv;
+      }
     }
     if (specs.fill_unit<Char>() == '0') {
       if (is_arithmetic_type(arg.type()) && specs.align() != align::left) {
@@ -545,6 +536,9 @@ void vprintf(buffer<Char>& buf, basic_string_view<Char> format,
     if (it == end) report_error("invalid format string");
     char type = static_cast<char>(*it++);
     if (is_integral_type(arg.type())) {
+      // The '+' and space flags only apply to signed conversions.
+      if (type == 'u' || type == 'o' || type == 'x' || type == 'X')
+        specs.set_sign(sign::none);
       // Normalize type.
       switch (type) {
       case 'i':
@@ -627,6 +621,7 @@ auto vfprintf(std::FILE* f, basic_string_view<Char> fmt,
   auto buf = basic_memory_buffer<Char>();
   detail::vprintf(buf, fmt, args);
   size_t size = buf.size();
+  if (size > detail::to_unsigned(detail::max_value<int>())) return -1;
   return std::fwrite(buf.data(), sizeof(Char), size, f) < size
              ? -1
              : static_cast<int>(size);

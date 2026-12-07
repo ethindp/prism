@@ -510,12 +510,40 @@ auto duration_cast(std::chrono::duration<FromRep, FromPeriod> from) -> To {
 #endif
 }
 
+// Floating-point to bool conversion is always defined so bool is excluded.
+template <typename T, typename U>
+using is_float_to_integral =
+    bool_constant<std::is_floating_point<T>::value &&
+                  std::is_integral<U>::value && !std::is_same<U, bool>::value>;
+
 template <typename To, typename FromRep, typename FromPeriod,
           FMT_ENABLE_IF(
-              !is_similar_arithmetic_type<FromRep, typename To::rep>::value)>
+              !is_similar_arithmetic_type<FromRep, typename To::rep>::value &&
+              !is_float_to_integral<FromRep, typename To::rep>::value)>
 auto duration_cast(std::chrono::duration<FromRep, FromPeriod> from) -> To {
-  // Mixed integer <-> float cast is not supported by safe duration_cast.
+  // Integer to float and custom representations are not supported by safe
+  // duration_cast. An integer to float conversion is always defined.
   return std::chrono::duration_cast<To>(from);
+}
+
+// Cast a floating-point duration to an integral one with a range check since
+// converting an out-of-range or NaN value to an integer is undefined behavior.
+template <typename To, typename FromRep, typename FromPeriod,
+          FMT_ENABLE_IF(is_float_to_integral<FromRep, typename To::rep>::value)>
+auto duration_cast(std::chrono::duration<FromRep, FromPeriod> from) -> To {
+#if FMT_SAFE_DURATION_CAST
+  using to_rep = typename To::rep;
+  using float_duration = std::chrono::duration<FromRep, typename To::period>;
+  auto count = std::trunc(detail::duration_cast<float_duration>(from).count());
+  // The conversion truncates, so check the truncated count against
+  // [min, max + 1) where max + 1 = 2^digits. NaN fails the comparison.
+  auto lower = static_cast<FromRep>((std::numeric_limits<to_rep>::min)());
+  auto upper = std::ldexp(FromRep(1), std::numeric_limits<to_rep>::digits);
+  if (!(count >= lower && count < upper)) throw_duration_error();
+  return To(static_cast<to_rep>(count));
+#else
+  return std::chrono::duration_cast<To>(from);
+#endif
 }
 
 template <typename Duration>
@@ -603,7 +631,7 @@ inline void write_digit2_separated(char* buf, unsigned a, unsigned b,
   digits |= 0x3030003030003030 | (usep << 16) | (usep << 40);
 
   constexpr size_t len = 8;
-  if (is_big_endian()) {
+  if (is_big_endian) {
     char tmp[len];
     std::memcpy(tmp, &digits, len);
     std::reverse_copy(tmp, tmp + len, buf);
@@ -926,6 +954,18 @@ inline auto tm_wday_short_name(int wday) -> const char* {
   return wday >= 0 && wday <= 6 ? short_name_list[wday] : "???";
 }
 
+// Returns the number of days from 1970-01-01 to the given date in the
+// proleptic Gregorian calendar.
+inline auto days_from_civil(int y, unsigned m, unsigned d) noexcept
+    -> long long {
+  if (m <= 2) --y;
+  long long era = (y >= 0 ? y : y - 399) / 400;
+  auto yoe = static_cast<unsigned>(y - era * 400);
+  unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + static_cast<long long>(doe) - 719468;
+}
+
 inline auto tm_mon_full_name(int mon) -> const char* {
   static constexpr const char* full_name_list[] = {
       "January", "February", "March",     "April",   "May",      "June",
@@ -1139,34 +1179,29 @@ class tm_writer {
     return static_cast<int>(l);
   }
 
-  // Algorithm: https://en.wikipedia.org/wiki/ISO_week_date.
-  auto iso_year_weeks(long long curr_year) const noexcept -> int {
-    auto prev_year = curr_year - 1;
-    auto curr_p =
-        (curr_year + curr_year / 4 - curr_year / 100 + curr_year / 400) %
-        days_per_week;
-    auto prev_p =
-        (prev_year + prev_year / 4 - prev_year / 100 + prev_year / 400) %
-        days_per_week;
-    return 52 + ((curr_p == 4 || prev_p == 3) ? 1 : 0);
+  static auto days_in_year(long long year) noexcept -> int {
+    return (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 366 : 365;
   }
-  auto iso_week_num(int tm_yday, int tm_wday) const noexcept -> int {
-    return (tm_yday + 11 - (tm_wday == 0 ? days_per_week : tm_wday)) /
-           days_per_week;
+
+  // Returns the day of the year of the Thursday in the current week, which may
+  // be outside the current year. The ISO week-based year is the year of this
+  // Thursday: https://en.wikipedia.org/wiki/ISO_week_date.
+  auto thursday_yday() const noexcept -> int {
+    auto wday = tm_wday();
+    return tm_yday() + 4 - (wday == 0 ? days_per_week : wday);
   }
   auto tm_iso_week_year() const noexcept -> long long {
     auto year = tm_year();
-    auto w = iso_week_num(tm_yday(), tm_wday());
-    if (w < 1) return year - 1;
-    if (w > iso_year_weeks(year)) return year + 1;
+    auto thursday = thursday_yday();
+    if (thursday < 0) return year - 1;
+    if (thursday >= days_in_year(year)) return year + 1;
     return year;
   }
   auto tm_iso_week_of_year() const noexcept -> int {
-    auto year = tm_year();
-    auto w = iso_week_num(tm_yday(), tm_wday());
-    if (w < 1) return iso_year_weeks(year - 1);
-    if (w > iso_year_weeks(year)) return 1;
-    return w;
+    auto thursday = thursday_yday();
+    if (thursday >= days_in_year(tm_year())) return 1;
+    if (thursday < 0) thursday += days_in_year(tm_year() - 1);
+    return thursday / days_per_week + 1;
   }
 
   void write1(int value) {
@@ -1630,64 +1665,57 @@ template <typename Char, typename Rep, typename Period>
 struct duration_formatter {
   using iterator = basic_appender<Char>;
   iterator out;
-  // rep is unsigned to avoid overflow.
-  using rep =
+  // Integral reps are made unsigned so that negating the minimum value can't
+  // overflow, and at least as wide as int to leave headroom for the conversion
+  // to seconds.
+  using abs_rep =
       conditional_t<std::is_integral<Rep>::value && sizeof(Rep) < sizeof(int),
                     unsigned, typename make_unsigned_or_unchanged<Rep>::type>;
-  rep val;
+  abs_rep val;
   int precision;
   locale_ref locale;
   bool localized = false;
-  using seconds = std::chrono::duration<rep>;
+  using seconds = std::chrono::duration<abs_rep>;
   seconds s;
-  using milliseconds = std::chrono::duration<rep, std::milli>;
-  bool negative;
+  using milliseconds = std::chrono::duration<abs_rep, std::milli>;
+  bool negative = false;
 
   using tm_writer_type = tm_writer<iterator, Char>;
 
   duration_formatter(iterator o, std::chrono::duration<Rep, Period> d,
                      locale_ref loc)
-      : out(o), val(static_cast<rep>(d.count())), locale(loc), negative(false) {
+      : out(o), val(static_cast<abs_rep>(d.count())), locale(loc) {
     if (d.count() < 0) {
       val = 0 - val;
       negative = true;
     }
 
-    // this may overflow and/or the result may not fit in the
-    // target type.
-    // might need checked conversion (rep!=Rep)
-    s = detail::duration_cast<seconds>(std::chrono::duration<rep, Period>(val));
+    s = detail::duration_cast<seconds>(
+        std::chrono::duration<abs_rep, Period>(val));
   }
 
-  // returns true if nan or inf, writes to out.
-  auto handle_nan_inf() -> bool {
+  // If val is NaN or infinite, writes it to out and returns true.
+  auto write_if_nonfinite() -> bool {
     if (isfinite(val)) return false;
     if (isnan(val)) {
       write_nan();
       return true;
     }
-    // must be +-inf
-    if (val > 0)
-      std::copy_n("inf", 3, out);
-    else
-      std::copy_n("-inf", 4, out);
+    write_sign();
+    std::copy_n("inf", 3, out);
     return true;
   }
 
-  auto days() const -> Rep { return static_cast<Rep>(s.count() / 86400); }
-  auto hour() const -> Rep {
-    return static_cast<Rep>(mod((s.count() / 3600), 24));
+  auto days() const -> abs_rep { return s.count() / 86400; }
+  auto hour() const -> abs_rep { return mod(s.count() / 3600, 24); }
+
+  auto hour12() const -> abs_rep {
+    auto hour = mod(s.count() / 3600, 12);
+    return hour < 1 ? 12 : hour;
   }
 
-  auto hour12() const -> Rep {
-    Rep hour = static_cast<Rep>(mod((s.count() / 3600), 12));
-    return hour <= 0 ? 12 : hour;
-  }
-
-  auto minute() const -> Rep {
-    return static_cast<Rep>(mod((s.count() / 60), 60));
-  }
-  auto second() const -> Rep { return static_cast<Rep>(mod(s.count(), 60)); }
+  auto minute() const -> abs_rep { return mod(s.count() / 60, 60); }
+  auto second() const -> abs_rep { return mod(s.count(), 60); }
 
   auto time() const -> std::tm {
     auto time = std::tm();
@@ -1703,7 +1731,7 @@ struct duration_formatter {
     negative = false;
   }
 
-  void write(Rep value, int width, pad_type pad = pad_type::zero) {
+  void write(abs_rep value, int width, pad_type pad = pad_type::zero) {
     write_sign();
     if (isnan(value)) return write_nan();
     uint32_or_64_or_128_t<int> n =
@@ -1756,12 +1784,12 @@ struct duration_formatter {
   void on_day_of_month(numeric_system, pad_type) {}
 
   void on_day_of_year(pad_type) {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
     write(days(), 0);
   }
 
   void on_24_hour(numeric_system ns, pad_type pad) {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
 
     if (ns == numeric_system::standard) return write(hour(), 2, pad);
     auto time = tm();
@@ -1770,7 +1798,7 @@ struct duration_formatter {
   }
 
   void on_12_hour(numeric_system ns, pad_type pad) {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
 
     if (ns == numeric_system::standard) return write(hour12(), 2, pad);
     auto time = tm();
@@ -1779,7 +1807,7 @@ struct duration_formatter {
   }
 
   void on_minute(numeric_system ns, pad_type pad) {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
 
     if (ns == numeric_system::standard) return write(minute(), 2, pad);
     auto time = tm();
@@ -1788,21 +1816,22 @@ struct duration_formatter {
   }
 
   void on_second(numeric_system ns, pad_type pad) {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
 
-    if (ns == numeric_system::standard) {
-      if (std::is_floating_point<rep>::value) {
+    if (ns == numeric_system::standard || !localized ||
+        locale_writer<>::is_classic(locale)) {
+      if (std::is_floating_point<abs_rep>::value) {
         auto buf = memory_buffer();
-        write_floating_seconds(buf, std::chrono::duration<rep, Period>(val),
+        write_floating_seconds(buf, std::chrono::duration<abs_rep, Period>(val),
                                precision);
-        if (negative) *out++ = '-';
+        write_sign();
         if (buf.size() < 2 || buf[1] == '.')
           out = detail::write_padding(out, pad);
         out = copy<Char>(buf.begin(), buf.end(), out);
       } else {
         write(second(), 2, pad);
         write_fractional_seconds<Char>(
-            out, std::chrono::duration<rep, Period>(val), precision);
+            out, std::chrono::duration<abs_rep, Period>(val), precision);
       }
       return;
     }
@@ -1812,14 +1841,14 @@ struct duration_formatter {
   }
 
   void on_12_hour_time() {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
     format_tm(time(), &tm_writer_type::on_12_hour_time);
   }
 
   void on_24_hour_time() {
-    if (handle_nan_inf()) {
+    if (write_if_nonfinite()) {
       *out++ = ':';
-      handle_nan_inf();
+      write_if_nonfinite();
       return;
     }
 
@@ -1831,17 +1860,17 @@ struct duration_formatter {
   void on_iso_time() {
     on_24_hour_time();
     *out++ = ':';
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
     on_second(numeric_system::standard, pad_type::zero);
   }
 
   void on_am_pm() {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
     format_tm(time(), &tm_writer_type::on_am_pm);
   }
 
   void on_duration_value() {
-    if (handle_nan_inf()) return;
+    if (write_if_nonfinite()) return;
     write_sign();
     out = format_duration_value<Char>(out, val, precision);
   }
@@ -2035,10 +2064,19 @@ struct formatter<year_month_day, Char> : private formatter<std::tm, Char> {
   auto format(year_month_day val, FormatContext& ctx) const
       -> decltype(ctx.out()) {
     auto time = std::tm();
-    time.tm_year = static_cast<int>(val.year()) - 1900;
-    time.tm_mon = static_cast<int>(static_cast<unsigned>(val.month())) - 1;
-    time.tm_mday = static_cast<int>(static_cast<unsigned>(val.day()));
-    if (use_tm_formatter_) return formatter<std::tm, Char>::format(time, ctx);
+    auto y = static_cast<int>(val.year());
+    auto m = static_cast<unsigned>(val.month());
+    auto d = static_cast<unsigned>(val.day());
+    time.tm_year = y - 1900;
+    time.tm_mon = static_cast<int>(m) - 1;
+    time.tm_mday = static_cast<int>(d);
+    if (use_tm_formatter_) {
+      // 1970-01-01 was a Thursday.
+      auto days = detail::days_from_civil(y, m, d);
+      time.tm_wday = static_cast<int>((days % 7 + 11) % 7);
+      time.tm_yday = static_cast<int>(days - detail::days_from_civil(y, 1, 1));
+      return formatter<std::tm, Char>::format(time, ctx);
+    }
     auto w = detail::tm_writer<decltype(ctx.out()), Char>(locale_ref(), false,
                                                           ctx.out(), time);
     w.on_iso_date();
@@ -2195,10 +2233,9 @@ struct formatter<sys_time<Duration>, Char> : private formatter<std::tm, Char> {
       return formatter<std::tm, Char>::format(tm, ctx);
     }
     Duration epoch = val.time_since_epoch();
-    Duration subsecs = detail::duration_cast<Duration>(
-        epoch - detail::duration_cast<std::chrono::seconds>(epoch));
+    auto subsecs = epoch - detail::duration_cast<std::chrono::seconds>(epoch);
     if (subsecs.count() < 0) {
-      auto second = detail::duration_cast<Duration>(std::chrono::seconds(1));
+      auto second = std::chrono::seconds(1);
       if (tm.tm_sec != 0) {
         --tm.tm_sec;
       } else {
@@ -2233,18 +2270,25 @@ struct formatter<local_time<Duration>, Char>
   auto format(local_time<Duration> val, FormatContext& ctx) const
       -> decltype(ctx.out()) {
     auto time_since_epoch = val.time_since_epoch();
-    auto seconds_since_epoch =
-        detail::duration_cast<std::chrono::seconds>(time_since_epoch);
+    auto secs = detail::duration_cast<std::chrono::seconds>(time_since_epoch);
+    // duration_cast truncates towards zero, so the remainder is negative
+    // before the epoch. Compute it before flooring the seconds because
+    // converting floored seconds back overflows at the limits, e.g.
+    // nanoseconds(INT64_MIN). Keep it in the common duration type as well
+    // since Duration may be too narrow, e.g. duration<int16_t, std::micro>.
+    auto subsecs = time_since_epoch - secs;
+    if (subsecs.count() < 0) {
+      secs -= std::chrono::seconds(1);
+      subsecs += std::chrono::seconds(1);
+    }
     // Use gmtime to prevent time zone conversion since local_time has an
     // unspecified time zone.
-    std::tm t = gmtime(seconds_since_epoch.count());
+    std::tm t = gmtime(secs.count());
     using period = typename Duration::period;
     if (period::num == 1 && period::den == 1 &&
         !std::is_floating_point<typename Duration::rep>::value) {
       return formatter<std::tm, Char>::format(t, ctx);
     }
-    auto subsecs =
-        detail::duration_cast<Duration>(time_since_epoch - seconds_since_epoch);
     return formatter<std::tm, Char>::do_format(t, ctx, &subsecs);
   }
 };

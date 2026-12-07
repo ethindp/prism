@@ -467,7 +467,6 @@ struct range_formatter<
       break;
     case '?':
       is_debug = true;
-      set_brackets({}, {});
       ++it;
       if (it == end || *it != 's') report_error("invalid format specifier");
       FMT_FALLTHROUGH;
@@ -475,8 +474,7 @@ struct range_formatter<
       if (!std::is_same<T, Char>::value)
         report_error("invalid format specifier");
       if (!is_debug) {
-        set_brackets(detail::string_literal<Char, '"'>{},
-                     detail::string_literal<Char, '"'>{});
+        set_brackets({}, {});
         set_separator({});
         detail::maybe_set_debug_format(underlying_, false);
       }
@@ -624,6 +622,7 @@ struct formatter<
       detail::for_each2(formatters_, value,
                         detail::format_tuple_element<FormatContext>{
                             0, ctx, detail::string_literal<Char, ':', ' '>{}});
+      out = ctx.out();
       ++i;
     }
     basic_string_view<Char> close = detail::string_literal<Char, '}'>{};

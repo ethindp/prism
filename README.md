@@ -118,6 +118,8 @@ To build Prism, all you need do is create a build directory and run cmake as you
 
 In addition to the aforementioned, Prism defines an option for each backend that is defined. For example, the JAWS backend can be disabled by setting `PRISM_ENABLE_JAWS_BACKEND` to `OFF`. Similarly, for each dependency that Prism requires, an option is defined to control where it comes from; for example, if your system provides `{fmt}`, you can set `PRISM_FMT_PROVIDER` to `SYSTEM`. This granular build setup is primarily useful for package managers.
 
+On Windows, Prism uses the static C runtime by default, or the DLL runtime if `PRISM_ENABLE_GDEXTENSION` is enabled. If Prism is added to another project via `add_subdirectory()`, it will use the C runtime of that project instead. You can override this by setting `CMAKE_MSVC_RUNTIME_LIBRARY`.
+
 Prism is also in vcpkg. To install it:
 
 ```

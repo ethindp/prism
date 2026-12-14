@@ -91,15 +91,15 @@ if(PRISM_CONSOLE_TARGET STREQUAL "XBOX"
    OR (DEFINED XBOX_CONSOLE_TARGET AND NOT XBOX_CONSOLE_TARGET STREQUAL ""))
   set(_prism_xbox_requested ON)
 endif()
-if(WIN32 AND NOT _prism_xbox_requested)
+# Not cached, so that parent projects keep their own CRT, which Prism then uses.
+if(WIN32
+   AND NOT _prism_xbox_requested
+   AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
   if(PRISM_ENABLE_GDEXTENSION)
-    set(CMAKE_MSVC_RUNTIME_LIBRARY
-        "MultiThreadedDLL"
-        CACHE STRING "Match godot-cpp non-debug CRT")
-  else()
-    set(CMAKE_MSVC_RUNTIME_LIBRARY
-        "MultiThreaded$<$<CONFIG:Debug>:Debug>"
-        CACHE STRING "MSVC CRT library type")
+    # Match godot-cpp non-debug CRT.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+  elseif(PROJECT_IS_TOP_LEVEL)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   endif()
 endif()
 unset(_prism_xbox_requested)

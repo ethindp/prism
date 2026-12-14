@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fmt/xchar.h>
 #include <nvda_controller.h>
+#include <optional>
 #include <shared_mutex>
 #include <simdutf.h>
 #include <tchar.h>
@@ -68,11 +69,13 @@ private:
     }
   }
 
-  static bool server_supports_interface(handle_t binding,
-                                        RPC_IF_HANDLE ifspec) {
+  // RpcMgmtInqIfIds is a stub under Wine, so this can fail even when the server
+  // is running.
+  static std::optional<bool> server_registers_interface(handle_t binding,
+                                                        RPC_IF_HANDLE ifspec) {
     RPC_IF_ID_VECTOR *vec = nullptr;
     if (RpcMgmtInqIfIds(binding, &vec) != RPC_S_OK)
-      return false;
+      return std::nullopt;
     const auto *iface = static_cast<const RPC_CLIENT_INTERFACE *>(ifspec);
     const UUID &wanted = iface->InterfaceId.SyntaxGUID;
     const auto wanted_mj = iface->InterfaceId.SyntaxVersion.MajorVersion;
@@ -87,6 +90,23 @@ private:
     }
     RpcIfIdVectorFree(&vec);
     return found;
+  }
+
+  // Fall back to calling a method of the interface when the server cannot list
+  // its interfaces.
+  static bool server_supports_controller(handle_t binding) {
+    if (const auto registered = server_registers_interface(
+            binding, prism_nvdaController_NvdaController_v1_0_c_ifspec))
+      return *registered;
+    return prism_nvdaController_testIfRunning(binding) == ERROR_SUCCESS;
+  }
+
+  static bool server_supports_controller3(handle_t binding) {
+    if (const auto registered = server_registers_interface(
+            binding, prism_nvdaController_NvdaController3_v1_0_c_ifspec))
+      return *registered;
+    BOOLEAN speaking = FALSE;
+    return prism_nvdaController_isSpeaking(binding, &speaking) == ERROR_SUCCESS;
   }
 
 public:
@@ -134,11 +154,9 @@ public:
       return features |= IS_SCREEN_READER;
     }
     RpcStringFree(&string_binding);
-    if (server_supports_interface(
-            handle, prism_nvdaController_NvdaController_v1_0_c_ifspec))
+    if (server_supports_controller(handle))
       features |= IS_SUPPORTED_AT_RUNTIME;
-    if (server_supports_interface(
-            handle, prism_nvdaController_NvdaController3_v1_0_c_ifspec))
+    if (server_supports_controller3(handle))
       features |= SUPPORTS_IS_SPEAKING;
     RpcBindingFree(&handle);
     return features |= IS_SCREEN_READER;
@@ -174,13 +192,11 @@ public:
       return std::unexpected(BackendError::BackendNotAvailable);
     }
     if (prism_nvdaController_testIfRunning(binding) != ERROR_SUCCESS ||
-        !server_supports_interface(
-            binding, prism_nvdaController_NvdaController_v1_0_c_ifspec)) {
+        !server_supports_controller(binding)) {
       RpcBindingFree(&binding);
       return std::unexpected(BackendError::BackendNotAvailable);
     }
-    if (server_supports_interface(
-            binding, prism_nvdaController_NvdaController3_v1_0_c_ifspec)) {
+    if (server_supports_controller3(binding)) {
       supports_is_speaking.test_and_set();
     }
     controller_handle = binding;

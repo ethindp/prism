@@ -49,6 +49,20 @@ set(PRISM_BACKEND_DEFAULT
     CACHE STRING "Default state for every backend (AUTO, ON or OFF)")
 set_property(CACHE PRISM_BACKEND_DEFAULT PROPERTY STRINGS AUTO ON OFF)
 prism_require_enum(PRISM_BACKEND_DEFAULT AUTO ON OFF)
+set(PRISM_SCREEN_READER_BACKEND_DEFAULT
+    "INHERIT"
+    CACHE STRING
+          "Default state for screen reader backends (INHERIT, AUTO, ON or OFF)")
+set_property(CACHE PRISM_SCREEN_READER_BACKEND_DEFAULT PROPERTY STRINGS INHERIT
+                                                                AUTO ON OFF)
+prism_require_enum(PRISM_SCREEN_READER_BACKEND_DEFAULT INHERIT AUTO ON OFF)
+set(PRISM_SPEECH_ENGINE_BACKEND_DEFAULT
+    "INHERIT"
+    CACHE STRING
+          "Default state for speech engine backends (INHERIT, AUTO, ON or OFF)")
+set_property(CACHE PRISM_SPEECH_ENGINE_BACKEND_DEFAULT PROPERTY STRINGS INHERIT
+                                                                AUTO ON OFF)
+prism_require_enum(PRISM_SPEECH_ENGINE_BACKEND_DEFAULT INHERIT AUTO ON OFF)
 set(PRISM_CONSOLE_TARGET
     "AUTO"
     CACHE STRING "Console target override (AUTO, NONE or XBOX)")

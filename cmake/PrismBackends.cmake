@@ -2,16 +2,31 @@
 
 include_guard(GLOBAL)
 include(PrismGuards)
-prism_require_vars(PRISM_SOURCE_ROOT PRISM_ARCH_CLASS PRISM_BACKEND_DEFAULT
-                   PRISM_USE_IPO)
+prism_require_vars(
+  PRISM_SOURCE_ROOT PRISM_ARCH_CLASS PRISM_BACKEND_DEFAULT
+  PRISM_SCREEN_READER_BACKEND_DEFAULT PRISM_SPEECH_ENGINE_BACKEND_DEFAULT
+  PRISM_USE_IPO)
 prism_require_targets(prism prism_common)
 set(PRISM_BACKEND_TARGETS "")
 set(PRISM_BACKEND_SUMMARY "")
 set(PRISM_BACKEND_ANCHORS "")
 
+# Default state for backends of KIND. An empty KIND uses PRISM_BACKEND_DEFAULT.
+function(prism_backend_kind_default KIND OUT)
+  if(KIND STREQUAL "" OR PRISM_${KIND}_BACKEND_DEFAULT STREQUAL "INHERIT")
+    set(${OUT}
+        "${PRISM_BACKEND_DEFAULT}"
+        PARENT_SCOPE)
+  else()
+    set(${OUT}
+        "${PRISM_${KIND}_BACKEND_DEFAULT}"
+        PARENT_SCOPE)
+  endif()
+endfunction()
+
 function(prism_declare_backend NAME)
   cmake_parse_arguments(
-    PB "LEGACY" "SOURCE;DOC;DEFAULT;LANGUAGE;FEATURE"
+    PB "LEGACY" "SOURCE;DOC;DEFAULT;KIND;LANGUAGE;FEATURE"
     "PLATFORM;ARCH;PKG_CONFIG;RUNTIME_PKG_CONFIG;DEFINES" ${ARGN})
   if(PB_UNPARSED_ARGUMENTS)
     message(
@@ -23,8 +38,15 @@ function(prism_declare_backend NAME)
     message(
       FATAL_ERROR "prism_declare_backend(${NAME}): SOURCE and DOC are required")
   endif()
+  if(PB_KIND AND NOT PB_KIND MATCHES "^(SCREEN_READER|SPEECH_ENGINE)$")
+    message(
+      FATAL_ERROR
+        "prism_declare_backend(${NAME}): KIND must be SCREEN_READER or SPEECH_ENGINE"
+    )
+  endif()
+  prism_backend_kind_default("${PB_KIND}" _kind_default)
   if(NOT DEFINED PB_DEFAULT OR PB_DEFAULT STREQUAL "")
-    set(PB_DEFAULT "${PRISM_BACKEND_DEFAULT}")
+    set(PB_DEFAULT "${_kind_default}")
   endif()
   string(TOUPPER "${NAME}" _UP)
   set(_opt PRISM_ENABLE_${_UP}_BACKEND)
@@ -194,6 +216,8 @@ if(UNIX
 endif()
 prism_declare_backend(
   nvda
+  KIND
+  SCREEN_READER
   SOURCE
   nvda.cpp
   PLATFORM
@@ -202,6 +226,8 @@ prism_declare_backend(
   "NVDA screen reader")
 prism_declare_backend(
   jaws
+  KIND
+  SCREEN_READER
   SOURCE
   jaws.cpp
   PLATFORM
@@ -210,6 +236,8 @@ prism_declare_backend(
   "JAWS screen reader")
 prism_declare_backend(
   sapi
+  KIND
+  SPEECH_ENGINE
   SOURCE
   sapi.cpp
   PLATFORM
@@ -218,6 +246,8 @@ prism_declare_backend(
   "Microsoft SAPI 5")
 prism_declare_backend(
   onecore
+  KIND
+  SPEECH_ENGINE
   SOURCE
   onecore.cpp
   PLATFORM
@@ -226,6 +256,8 @@ prism_declare_backend(
   "Windows OneCore")
 prism_declare_backend(
   uia
+  KIND
+  SCREEN_READER
   SOURCE
   uia.cpp
   PLATFORM
@@ -234,6 +266,8 @@ prism_declare_backend(
   "UI Automation")
 prism_declare_backend(
   dolphin
+  KIND
+  SCREEN_READER
   SOURCE
   dolphin.cpp
   PLATFORM
@@ -242,6 +276,8 @@ prism_declare_backend(
   "Dolphin ScreenReader and SuperNova")
 prism_declare_backend(
   zoom_text
+  KIND
+  SCREEN_READER
   SOURCE
   zoom_text.cpp
   PLATFORM
@@ -250,6 +286,8 @@ prism_declare_backend(
   "ZoomText")
 prism_declare_backend(
   sense_reader
+  KIND
+  SCREEN_READER
   SOURCE
   sense_reader.cpp
   PLATFORM
@@ -258,6 +296,8 @@ prism_declare_backend(
   "SenseReader")
 prism_declare_backend(
   pc_talker
+  KIND
+  SCREEN_READER
   SOURCE
   pc_talker.cpp
   PLATFORM
@@ -266,6 +306,8 @@ prism_declare_backend(
   "PC-Talker")
 prism_declare_backend(
   zdsr
+  KIND
+  SCREEN_READER
   SOURCE
   zdsr.cpp
   PLATFORM
@@ -277,6 +319,8 @@ prism_declare_backend(
   "ZDSR")
 prism_declare_backend(
   boy_pc_reader
+  KIND
+  SCREEN_READER
   SOURCE
   boy_pc_reader.cpp
   PLATFORM
@@ -288,6 +332,8 @@ prism_declare_backend(
   "BoyPCReader")
 prism_declare_backend(
   system_access
+  KIND
+  SCREEN_READER
   LEGACY
   SOURCE
   system_access.cpp
@@ -300,6 +346,8 @@ prism_declare_backend(
   PRISM_ENABLE_SYSTEM_ACCESS_LEGACY_BACKEND)
 prism_declare_backend(
   window_eyes
+  KIND
+  SCREEN_READER
   LEGACY
   SOURCE
   window_eyes.cpp
@@ -315,6 +363,8 @@ prism_declare_backend(
   PRISM_ENABLE_WINDOW_EYES_LEGACY_BACKEND)
 prism_declare_backend(
   avspeech
+  KIND
+  SPEECH_ENGINE
   SOURCE
   avspeech.cpp
   PLATFORM
@@ -325,6 +375,8 @@ prism_declare_backend(
   "AVSpeechSynthesizer")
 prism_declare_backend(
   voiceover
+  KIND
+  SCREEN_READER
   SOURCE
   voiceover.cpp
   PLATFORM
@@ -335,6 +387,8 @@ prism_declare_backend(
   "VoiceOver")
 prism_declare_backend(
   orca
+  KIND
+  SCREEN_READER
   SOURCE
   orca.cpp
   PLATFORM
@@ -348,6 +402,8 @@ prism_declare_backend(
   "dbus-1")
 prism_declare_backend(
   speech_dispatcher
+  KIND
+  SPEECH_ENGINE
   SOURCE
   speech_dispatcher.cpp
   PLATFORM
@@ -361,6 +417,8 @@ prism_declare_backend(
   "speech-dispatcher")
 prism_declare_backend(
   spiel
+  KIND
+  SPEECH_ENGINE
   SOURCE
   spiel.cpp
   PLATFORM
@@ -380,7 +438,7 @@ if(WIN32 OR PRISM_XBOX)
   if(DEFINED PRISM_ENABLE_GDK_SPEECH_BACKEND)
     set(_prism_gdk_option "${PRISM_ENABLE_GDK_SPEECH_BACKEND}")
   else()
-    set(_prism_gdk_option "${PRISM_BACKEND_DEFAULT}")
+    prism_backend_kind_default(SPEECH_ENGINE _prism_gdk_option)
   endif()
   if(NOT _prism_gdk_option STREQUAL "OFF")
     set(PRISM_GDK_ROOT
@@ -494,6 +552,8 @@ if(PRISM_GDK_SPEECH_LINKS AND NOT PRISM_ENABLE_GDK_SPEECH_BACKEND STREQUAL
                               "OFF")
   prism_declare_backend(
     gdk_speech
+    KIND
+    SPEECH_ENGINE
     SOURCE
     gdk_speech.cpp
     PLATFORM
@@ -548,6 +608,8 @@ elseif(PRISM_XBOX AND PRISM_ENABLE_GDK_SPEECH_BACKEND STREQUAL "ON")
 endif()
 prism_declare_backend(
   android_tts
+  KIND
+  SPEECH_ENGINE
   SOURCE
   android_tts.cpp
   PLATFORM
@@ -556,6 +618,8 @@ prism_declare_backend(
   "Android TextToSpeech")
 prism_declare_backend(
   android_screen_reader
+  KIND
+  SCREEN_READER
   SOURCE
   android_screen_reader.cpp
   PLATFORM
@@ -564,6 +628,8 @@ prism_declare_backend(
   "Android screen readers")
 prism_declare_backend(
   web_speech_synthesis
+  KIND
+  SPEECH_ENGINE
   SOURCE
   web_speech_synthesis_backend.cpp
   PLATFORM

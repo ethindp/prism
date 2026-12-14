@@ -154,7 +154,8 @@ The arguments are described below.
 | LEGACY | Marks the backend as a legacy backend. This option should only be used for backends which are dead or have minimal user bases. Legacy backends are only built when PRISM_ENABLE_LEGACY_BACKENDS is enabled. |
 | SOURCE | Source file, relative to source/backends, implementing the backend. Required. |
 | DOC | Human-readable description of the backend. Used when generating the associated cache option. Required. |
-| DEFAULT | Default value for the backend's cache option. If omitted, PRISM_BACKEND_DEFAULT is used. Valid values are AUTO, ON, and OFF. |
+| DEFAULT | Default value for the backend's cache option. If omitted, the default for the backend's KIND is used. Valid values are AUTO, ON, and OFF. |
+| KIND | Kind of backend. Valid values are SCREEN_READER and SPEECH_ENGINE. Set this for every screen reader or speech engine backend; omit it for any other backend, such as the clipboard. |
 | LANGUAGE | Language used to compile the backend source. Currently only OBJCXX has special handling, enabling Objective-C++ compilation with ARC. If your backend is Objective-C/C++, always set this, otherwise your code will fail to compile! |
 | FEATURE | Compile definition exported through prism_common when the backend is enabled. |
 | PLATFORM | List of supported target platforms. The backend is ignored when configuring for any other platform. |
@@ -164,7 +165,7 @@ The arguments are described below.
 
 Each backend defines a cache variable named PRISM_ENABLE_<NAME>_BACKEND, where <NAME> is the upper-case backend name. The option accepts the values AUTO, ON, or OFF. AUTO enables the backend only when all build requirements are satisfied; ON requires the backend to be built and reports a configuration error if its requirements are not met; and OFF disables the backend unconditionally.
 
-If DEFAULT is not specified, the cache variable is initialized from PRISM_BACKEND_DEFAULT.
+If DEFAULT is not specified, the cache variable is initialized from PRISM_SCREEN_READER_BACKEND_DEFAULT or PRISM_SPEECH_ENGINE_BACKEND_DEFAULT, depending on KIND, or from PRISM_BACKEND_DEFAULT if KIND is not specified or the default for that KIND is INHERIT.
 
 When enabled, prism_declare_backend() creates an object library containing the backend implementation and adds its object files to the prism target. Any libraries discovered through PKG_CONFIG are linked automatically, and any compile definitions specified by FEATURE are exported through prism_common.
 

@@ -101,7 +101,7 @@ int main() { std::jthread t([](std::stop_token st) {}); return 0; }
   endif()
 endif()
 check_ipo_supported(RESULT PRISM_HAS_IPO OUTPUT _ipo_why)
-if(EMSCRIPTEN OR BUILD_SHARED_LIBS)
+if(EMSCRIPTEN OR PRISM_SHARED)
   set(_prism_ipo_ships_ir OFF)
 else()
   set(_prism_ipo_ships_ir ON)

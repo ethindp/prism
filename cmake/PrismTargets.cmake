@@ -2,7 +2,8 @@
 
 include_guard(GLOBAL)
 include(PrismGuards)
-prism_require_vars(PRISM_SOURCE_ROOT PRISM_ARCH_CLASS PRISM_USE_IPO)
+prism_require_vars(PRISM_SOURCE_ROOT PRISM_ARCH_CLASS PRISM_USE_IPO
+                   PRISM_SHARED)
 prism_require_targets(prism::dep_iface::fmt prism::dep_iface::simdutf
                       prism::dep_iface::concurrentqueue)
 configure_file("${PRISM_SOURCE_ROOT}/include/prism_version.h.in"
@@ -72,10 +73,10 @@ file(GLOB_RECURSE _prism_headers CONFIGURE_DEPENDS
 if(NOT ANDROID)
   list(FILTER _prism_headers EXCLUDE REGEX "/source/backends/android/")
 endif()
-if(EMSCRIPTEN)
-  add_library(prism STATIC ${_prism_sources} ${_prism_headers})
+if(PRISM_SHARED)
+  add_library(prism SHARED ${_prism_sources} ${_prism_headers})
 else()
-  add_library(prism ${_prism_sources} ${_prism_headers})
+  add_library(prism STATIC ${_prism_sources} ${_prism_headers})
 endif()
 target_link_libraries(prism PRIVATE "$<BUILD_INTERFACE:prism_common>")
 if(NOT WIN32 AND NOT PRISM_CONSOLE)

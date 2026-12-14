@@ -59,10 +59,27 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-if(NOT EMSCRIPTEN)
-  set(BUILD_SHARED_LIBS
-      ON
-      CACHE BOOL "Build shared libraries")
+# Don't set BUILD_SHARED_LIBS here, as it would leak into parent projects.
+set(PRISM_BUILD_SHARED
+    "AUTO"
+    CACHE STRING "Build Prism as a shared library (AUTO, ON or OFF)")
+set_property(CACHE PRISM_BUILD_SHARED PROPERTY STRINGS AUTO ON OFF)
+prism_require_enum(PRISM_BUILD_SHARED AUTO ON OFF)
+if(EMSCRIPTEN)
+  if(PRISM_BUILD_SHARED STREQUAL "ON")
+    message(FATAL_ERROR "PRISM_BUILD_SHARED=ON is not supported on Emscripten")
+  endif()
+  set(PRISM_SHARED OFF)
+elseif(NOT PRISM_BUILD_SHARED STREQUAL "AUTO")
+  set(PRISM_SHARED ${PRISM_BUILD_SHARED})
+elseif(DEFINED BUILD_SHARED_LIBS)
+  if(BUILD_SHARED_LIBS)
+    set(PRISM_SHARED ON)
+  else()
+    set(PRISM_SHARED OFF)
+  endif()
+else()
+  set(PRISM_SHARED ON)
 endif()
 set(PRISM_IPO
     "AUTO"

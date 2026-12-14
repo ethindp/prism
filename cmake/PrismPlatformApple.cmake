@@ -6,7 +6,7 @@ find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(AVFOUNDATION_FRAMEWORK AVFoundation REQUIRED)
 target_link_libraries(prism PRIVATE ${FOUNDATION_FRAMEWORK}
                                     ${AVFOUNDATION_FRAMEWORK})
-if(NOT BUILD_SHARED_LIBS)
+if(NOT PRISM_SHARED)
   target_link_libraries(prism PRIVATE c++)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")

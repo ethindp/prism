@@ -10,12 +10,6 @@ updates:
           - "*"
     cooldown:
       default-days: 7
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: monthly
-    cooldown:
-      default-days: 7
   - package-ecosystem: gradle
     directory: /
     schedule:

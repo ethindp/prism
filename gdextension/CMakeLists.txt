@@ -6,25 +6,31 @@ set(GODOT_PROJECT_DIR
 find_package(Python3 3.4 REQUIRED)
 
 set(PRISM_GODOT_CPP_SOURCE_DIR
-    "${CMAKE_CURRENT_LIST_DIR}/godot-cpp"
-    CACHE PATH "godot-cpp sources; defaults to the in-tree submodule")
-if(NOT EXISTS "${PRISM_GODOT_CPP_SOURCE_DIR}/src")
-  if(PRISM_GODOT_CPP_SOURCE_DIR STREQUAL "${CMAKE_CURRENT_LIST_DIR}/godot-cpp")
-    find_program(GIT git REQUIRED)
-    message(NOTICE "godot-cpp bindings source not found")
-    message(NOTICE "initializing/updating the godot-cpp submodule...")
-    execute_process(
-      COMMAND "${GIT}" submodule update --init godot-cpp
-      WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}" COMMAND_ERROR_IS_FATAL ANY)
-  else()
+    ""
+    CACHE PATH "godot-cpp sources; fetched if empty")
+set(PRISM_GODOT_CPP_GIT_REPOSITORY
+    "https://github.com/godotengine/godot-cpp.git"
+    CACHE STRING "godot-cpp Git repository")
+if(PRISM_GODOT_CPP_SOURCE_DIR)
+  if(NOT EXISTS "${PRISM_GODOT_CPP_SOURCE_DIR}/src")
     message(
       FATAL_ERROR
         "PRISM_GODOT_CPP_SOURCE_DIR='${PRISM_GODOT_CPP_SOURCE_DIR}' contains no src/"
     )
   endif()
+  set(CPM_godot-cpp_SOURCE "${PRISM_GODOT_CPP_SOURCE_DIR}")
 endif()
-add_subdirectory("${PRISM_GODOT_CPP_SOURCE_DIR}"
-                 "${CMAKE_CURRENT_BINARY_DIR}/godot-cpp" SYSTEM)
+include(${PRISM_SOURCE_ROOT}/cmake/CPM.cmake)
+# 4.5 branch
+cpmaddpackage(
+  NAME
+  godot-cpp
+  GIT_REPOSITORY
+  "${PRISM_GODOT_CPP_GIT_REPOSITORY}"
+  GIT_TAG
+  27d9dd23c83871e0619fca5dc2cddfbfd69e926a
+  SYSTEM
+  YES)
 # godot-cpp links libstdc++ for any Clang on Windows, but the GNU-style driver
 # targeting the MSVC runtime, as linting uses, has no libstdc++ to link.
 if(WIN32

@@ -99,7 +99,7 @@ To build Prism, all you need do is create a build directory and run cmake as you
 | `PRISM_BUILD_SHARED` | Build Prism as a shared library. If `AUTO`, Prism will follow `BUILD_SHARED_LIBS` if it is defined, and will otherwise build a shared library. Prism is always built as a static library on Emscripten. |
 | `PRISM_ENABLE_TESTS` | Build the test suite (currently reserved). |
 | `PRISM_ENABLE_DEMOS` | Enable building of demo apps to demonstrate Prism either generally or being used in a specific language. |
-| `PRISM_ENABLE_GDEXTENSION` | Enable building of the Godot GDExtension. |
+| `PRISM_ENABLE_GDEXTENSION` | Enable building of the Godot GDExtension. `godot-cpp` will be downloaded unless `PRISM_GODOT_CPP_SOURCE_DIR` is set to a local copy. |
 | `PRISM_ENABLE_SHIMS` | Enable screen reader library compatibility shims. |
 | `PRISM_ENABLE_TOLK_SHIM` | Enable the Tolk compatibility shim. Defaults to the value of `PRISM_ENABLE_SHIMS`. |
 | `PRISM_ENABLE_UNIVERSAL_SPEECH_SHIM` | Enable the UniversalSpeech compatibility shim. Defaults to the value of `PRISM_ENABLE_SHIMS`. |

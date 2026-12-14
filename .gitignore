@@ -103,3 +103,5 @@ wheelhouse/
 bindings/dotnet/Prism.Net/staging/version.txt
 .hypothesis
 .em_cache/
+# Former godot-cpp submodule
+/gdextension/godot-cpp/

@@ -351,6 +351,9 @@ private:
       holder.release();
       p->AddRef();
       provider.store(p, std::memory_order_release);
+      SetWindowPos(w, nullptr, 0, 0, 0, 0,
+                   SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE |
+                       SWP_SHOWWINDOW);
       {
         std::scoped_lock g(ready_mtx);
         ready = true;

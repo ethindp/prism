@@ -1456,20 +1456,20 @@ wheels = [
 
 [[package]]
 name = "piper-tts"
-version = "1.9.0"
+version = "1.9.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "onnxruntime", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "onnxruntime", version = "1.31.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pathvalidate" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8f/c5/a7ad5a343065be47223a1b2b9475f69aa638ed2be0badd2e2d227aece649/piper_tts-1.9.0.tar.gz", hash = "sha256:1934ffb206587cf19503dfb3f80d9ff6d85504bce28c452cbd7c04dceab15f6c", size = 24975831, upload-time = "2026-12-03T19:56:39.018Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/00/f2/633a801ee423c0d8c37f7e18ef9499c1b4fd86bd17e67bcfd4c4801a69e4/piper_tts-1.9.2.tar.gz", hash = "sha256:cc3504e9e0d2e38e24526830a665a62b50e9e428787f0bf8aecde59f3243593e", size = 24986424, upload-time = "2026-12-15T20:33:22.698Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a1/b3/4f877f3aba5407a851579e1af4b7529b52fefbe31e48065380d2cb0ca911/piper_tts-1.9.0-cp39-abi3-macosx_10_9_x86_64.whl", hash = "sha256:8be22714a4f25954222c01995a00b07a227396139de870f90015d2e49cee80f1", size = 34786140, upload-time = "2026-12-03T19:56:24.538Z" },
-    { url = "https://files.pythonhosted.org/packages/05/11/536839bd9c4ae612074324a1a2ec27f84cd21c33ce326414c2f431218d0d/piper_tts-1.9.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:2ee82c61cfece029fa2e892357321c0a94e579663bf48277019dbd67d8aacc5d", size = 34794016, upload-time = "2026-12-03T19:56:27.308Z" },
-    { url = "https://files.pythonhosted.org/packages/64/ec/5864493bed0eedda9c362ea0c14f06301f72c8ca51dbf5ac020fe364741b/piper_tts-1.9.0-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:906f77eee7695d42ce15fda6a69559ad281ce834822462d096a4061575015320", size = 34805884, upload-time = "2026-12-03T19:56:30.387Z" },
-    { url = "https://files.pythonhosted.org/packages/b0/f4/29ce80959f1eea5092316f9752cb954672b71d984df2c94b8fc26a0be685/piper_tts-1.9.0-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4be8082097089185fcdc69b7b818413a0294522119d21e90dad511f6b7ab5dc9", size = 34805604, upload-time = "2026-12-03T19:56:33.299Z" },
-    { url = "https://files.pythonhosted.org/packages/6a/49/c4a5386fabe03fb47f7cd27adada5f1446a152debc435d38684f4b6a2101/piper_tts-1.9.0-cp39-abi3-win_amd64.whl", hash = "sha256:58f34a4fb6e95f9a114edde28c3bce238e241e867ccebae0ac56f760f2e6d0f8", size = 34797469, upload-time = "2026-12-03T19:56:36.207Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/cf/d2d40e678212a58ec6af3f0e5b3501b32bb424592857c4600610a102f1fc/piper_tts-1.9.2-cp39-abi3-macosx_10_9_x86_64.whl", hash = "sha256:98c8ce8d8c528079d54b11b461c18efe9ec8b74681a022cdae4dafa650464fae", size = 34790544, upload-time = "2026-12-15T20:33:02.989Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/ba/7fb6260d4ec651c83ed95790ee8e1315d71db6293abde0ddadea00be6448/piper_tts-1.9.2-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:447eb299213b9629ca89f453934ae73f7044693332ac7e3a353a4207974d5b55", size = 34798340, upload-time = "2026-12-15T20:33:06.681Z" },
+    { url = "https://files.pythonhosted.org/packages/27/b7/0a071d42471e7bcda79338d5277fe7a7bbb1bd3d47f5df5e4b2a471274e3/piper_tts-1.9.2-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1105913940446b371c4561a2ddbb06b13aacacaa60cffb1301a2ac982780545e", size = 34810297, upload-time = "2026-12-15T20:33:10.44Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/45/fc821cfc3d380a754f7056aebbaf89d3b836130466842d29870e347c8dd3/piper_tts-1.9.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d6a62533362dc536efba5a71723a53c12676466904bea0ffe0d9e731b2e212a5", size = 34809967, upload-time = "2026-12-15T20:33:15.122Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/22/61932d4cc8cd39fe970a7ede457e32babee43bbc2b0ace51e235456ddb57/piper_tts-1.9.2-cp39-abi3-win_amd64.whl", hash = "sha256:0c89e953a9a8dd43fbac1137774607a6d8dc41364575c8ac743e17f5b1ff526c", size = 34802488, upload-time = "2026-12-15T20:33:19.355Z" },
 ]
 
 [[package]]
